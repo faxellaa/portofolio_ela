@@ -706,7 +706,7 @@ export function NotebookSet({ tool, active, clearAt, onSelect }: { tool: ToolKey
 
       {/* penghapus */}
       {tool !== 'eraser' && (
-        <group position={[OBJ.eraser.cx, hover === 'eraser' ? 0.5 : 0, OBJ.eraser.cz]} rotation={[0, OBJ.eraser.rot, 0]} onPointerOver={over('eraser')} onPointerOut={out} onClick={click('eraser')}>
+        <group position={[OBJ.eraser.cx, 0, OBJ.eraser.cz]} rotation={[0, OBJ.eraser.rot, 0]} scale={hover === 'eraser' ? 1.06 : 1} onPointerOver={over('eraser')} onPointerOut={out} onClick={click('eraser')}>
           <EraserModel />
         </group>
       )}
