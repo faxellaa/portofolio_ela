@@ -282,7 +282,7 @@ export function CvEnvelope({ open, reduced }: { open: boolean; reduced: boolean 
         </group>
       </group>
       {open && landed && hover && (
-        <Html position={[cx, 3, mid(OBJ.cv.z) - PH / 2 - 1]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[cx, 1.5, mid(OBJ.cv.z)]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <span className="desk-tip">Page {front + 1} / 2 · click to turn</span>
         </Html>
       )}

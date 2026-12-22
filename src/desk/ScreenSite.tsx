@@ -3,7 +3,7 @@ import { profile } from '../data/profile'
 import { navigate } from '../router'
 
 /** Lebar & tinggi layar dalam px. Dengan distanceFactor 10: 1156px = 28,9 cm (lebar layar MacBook Air M2). */
-export const SCREEN_PX = { w: 1156, h: 752 }
+export const SCREEN_PX = { w: 1172, h: 762 }
 
 function useClock() {
   const [t, setT] = useState(() => new Date())
@@ -18,6 +18,11 @@ function useClock() {
  * Halaman web yang tampil DI LAYAR MacBook saat laptop diklik.
  * Bisa di-scroll seperti web sungguhan: hero → tentang aku → skill → pengalaman.
  */
+/** "Hire me" membuka email (untuk kerja sama / lowongan); WhatsApp khusus order jasa. */
+const HIRE_MAIL = `mailto:${profile.email}?subject=${encodeURIComponent('Work inquiry via ela.studio')}&body=${encodeURIComponent(
+  'Hi Ela,\n\nI found your portfolio and would like to talk about:\n\n- Role / project:\n- Timeline:\n- Company / contact:\n\nThanks!',
+)}`
+
 /** Buka folder proyek (halaman Finder, sama seperti dari iPad). */
 function openProjects() {
   try {
@@ -154,9 +159,13 @@ export function ScreenSite({ onGo }: { onExit?: () => void; onGo: (k: 'ipad' | '
         <section className="scr-sec scr-end">
           <h2>Let&apos;s make something together.</h2>
           <div className="scr-actions">
-            <button className="desk-btn" onClick={() => onGo('phone')}>Hire me →</button>
+            <a className="desk-btn" href={HIRE_MAIL}>Hire me →</a>
             <button className="desk-btn ghost" onClick={() => onGo('cv')}>View resume</button>
           </div>
+          <p className="scr-hint">
+            Quick order for editing, design or a website?{' '}
+            <button className="scr-link" onClick={() => onGo('phone')}>Chat on WhatsApp →</button>
+          </p>
         </section>
       </div>
     </div>

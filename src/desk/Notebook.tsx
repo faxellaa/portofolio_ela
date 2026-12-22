@@ -691,7 +691,7 @@ export function NotebookSet({ tool, active, clearAt, onSelect }: { tool: ToolKey
           </group>
         )
       })}
-      {hover && hover !== 'notebook' && hover !== 'eraser' && (hover as string) !== 'pageturn' && <Tip text={`${LABEL[hover]} · pick up`} at={[OBJ.tools.pen[0], 4, OBJ.tools.pen[1] - 8]} />}
+      {hover && hover !== 'notebook' && hover !== 'eraser' && (hover as string) !== 'pageturn' && <Tip text={`${LABEL[hover]} · pick up`} at={[OBJ.tools[hover as 'pen'][0], 1.2, OBJ.tools[hover as 'pen'][1]]} />}
 
       {/* penghapus */}
       {tool !== 'eraser' && (
@@ -699,9 +699,9 @@ export function NotebookSet({ tool, active, clearAt, onSelect }: { tool: ToolKey
           <EraserModel />
         </group>
       )}
-      {hover === 'eraser' && <Tip text="Eraser · pick up" at={[OBJ.eraser.cx, 4, OBJ.eraser.cz]} />}
-      {hover === 'notebook' && !active && <Tip text={LABEL.notebook} at={[N.cx, 4, N.cz - 8]} />}
-      {(hover as string) === 'pageturn' && <Tip text="New page" at={[N.cx + N.w / 2 - 1, 3, N.cz + N.d / 2 - 2]} />}
+      {hover === 'eraser' && <Tip text="Eraser · pick up" at={[OBJ.eraser.cx, 1.2, OBJ.eraser.cz]} />}
+      {hover === 'notebook' && !active && <Tip text={LABEL.notebook} at={[N.cx, 2, N.cz]} />}
+      {(hover as string) === 'pageturn' && <Tip text="New page" at={[N.cx + N.w / 2 - 1.5, 2, N.cz + N.d / 2 - 1.5]} />}
 
       {/* alat di tangan */}
       {Held && (

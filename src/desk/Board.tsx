@@ -391,7 +391,7 @@ function FairyLights({ night }: { night: boolean }) {
           <meshBasicMaterial ref={ledMat} color="#FFB347" toneMapped={false} />
         </mesh>
         {(hover || toast > 0) && (
-          <Html position={[0, -1.9, 0.4]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+          <Html position={[0, 0, 0.5]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
             <div className="desk-tip">{toast ? LIGHT_MODES[mode].label : `Lights · ${LIGHT_MODES[mode].label.toLowerCase()} · tap to change`}</div>
           </Html>
         )}

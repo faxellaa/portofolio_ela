@@ -871,7 +871,7 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
         </mesh>
       ))}
       {status && (
-        <Html position={[M.cx + 1.5, M.h + 5.5, M.cz + 2]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[M.cx, M.h * 0.55, M.cz + M.r]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <span className="desk-tip matcha-tip">
             {status}
             {making && <i className="matcha-bar" style={{ ['--p' as string]: `${((making.step + st.current.prog) / 4) * 100}%` }} />}

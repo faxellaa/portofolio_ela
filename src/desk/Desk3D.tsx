@@ -159,6 +159,8 @@ function CameraRig({ progress, pan, focus, reduced }: Pick<DeskProps, 'progress'
 }
 
 /* ------------------------------------------------------------ benda yang bisa diklik */
+const CENTERED = new Set<ObjKey>(['laptop', 'ipad', 'phone', 'cv', 'board', 'calendar', 'notebook', 'airpods', 'matcha'])
+
 function Pickable({ k, children, hovered, setHovered, onSelect, labelAt, focus }: {
   k: ObjKey
   children: ReactNode
@@ -167,6 +169,24 @@ function Pickable({ k, children, hovered, setHovered, onSelect, labelAt, focus }
   const g = useRef<THREE.Group>(null)
   const zoomed = focus === k
   const on = hovered === k && !zoomed
+  // label tepat di tengah benda (pusat kotak pembatasnya), bukan melayang di atas
+  const [mid3, setMid3] = useState<V3 | null>(null)
+  const measure = () => {
+    const grp = g.current
+    if (!grp || mid3) return
+    // benda yang punya titik fokus (tengah layar/permukaannya): pakai itu
+    const ft = CENTERED.has(k) ? FOCUS[k]?.target : undefined
+    if (ft) {
+      setMid3(ft)
+      return
+    }
+    const box = new THREE.Box3()
+    grp.children.forEach((ch) => box.expandByObject(ch))
+    if (box.isEmpty()) return
+    const c = box.getCenter(new THREE.Vector3())
+    grp.worldToLocal(c)
+    setMid3([c.x, c.y, c.z])
+  }
   useFrame((_, dt) => {
     if (!g.current) return
     const target = on && !focus ? 0.7 : 0
@@ -178,6 +198,7 @@ function Pickable({ k, children, hovered, setHovered, onSelect, labelAt, focus }
       onPointerOver={(e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation()
         if (zoomed) return
+        measure()
         setHovered(k)
         document.body.style.cursor = 'pointer'
       }}
@@ -192,7 +213,7 @@ function Pickable({ k, children, hovered, setHovered, onSelect, labelAt, focus }
     >
       {children}
       {on && (
-        <Html position={labelAt} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={mid3 ?? labelAt} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <span className="desk-tip">{LABEL[k]}</span>
         </Html>
       )}
@@ -581,7 +602,7 @@ function NightLights({ night, lite, lampTarget, sunTarget, blinds, head }: {
         shadow-bias={-0.0005}
       />
       <pointLight ref={glow} position={[head[0], head[1] - 1, head[2]]} intensity={0} distance={70} decay={1.6} color="#FFB45E" />
-      <pointLight ref={shelf} position={[mid - 2, S.y - 3, 7]} intensity={0} distance={70} decay={1.6} color="#FFCF8F" />
+      <pointLight ref={shelf} position={[mid, S.y - 3, 7]} intensity={0} distance={70} decay={1.6} color="#FFCF8F" />
     </>
   )
 }

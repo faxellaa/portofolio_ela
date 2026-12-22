@@ -333,8 +333,11 @@ export function unlockAudio() {
   gestured = true
   const now = performance.now()
   const st = ctx?.state as string | undefined
-  const stuck = pendingAt > 0 && now - pendingAt > 2500 && st !== 'running' && now - lastRebuild > 10000
-  if (ctx && (st === 'closed' || stuck)) {
+  // "interrupted" = Safari menyerahkan speaker ke aplikasi lain (mis. WhatsApp terbuka):
+  // konteks itu tidak bisa di-resume, jadi langsung diganti yang baru di klik ini.
+  const stuck = pendingAt > 0 && now - pendingAt > 1200 && st !== 'running'
+  const broken = st === 'closed' || ((st === 'interrupted' || stuck) && now - lastRebuild > 3000)
+  if (ctx && broken) {
     lastRebuild = now
     if (st !== 'closed') void ctx.close().catch(() => {})
     ctx = null
@@ -388,6 +391,8 @@ export function replayIntro() {
 /** Saat tab kembali terlihat, coba bangunkan suara (Chrome mengizinkan; Safari menunggu klik). */
 export function wakeOnVisible() {
   if (document.visibilityState !== 'visible' || !ctx) return
+  // tandai: kalau klik berikutnya masih belum "running", konteks diganti tanpa menunggu lama
+  if (ctx.state !== 'running') pendingAt = performance.now() - 1200
   if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
 }
 

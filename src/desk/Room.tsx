@@ -380,12 +380,12 @@ function Bookshelf({ night }: { night: boolean }) {
         </mesh>
       ))}
       {/* lampu LED tempel di bawah rak */}
-      <group position={[mid - 2, S.y - 0.7, 6.5]}>
-        <RoundedBox args={[22, 1.3, 2.6]} radius={0.6} smoothness={4} castShadow>
+      <group position={[mid, S.y - 0.7, 6.5]}>
+        <RoundedBox args={[24, 1.3, 2.6]} radius={0.6} smoothness={4} castShadow>
           <meshStandardMaterial color="#F4F4F2" roughness={0.4} />
         </RoundedBox>
         <mesh position={[0, -0.66, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[20.4, 1.6]} />
+          <planeGeometry args={[22.4, 1.6]} />
           <meshStandardMaterial color="#FFF3D6" emissive="#FFD9A0" emissiveIntensity={night ? 5 : 0.15} />
         </mesh>
       </group>

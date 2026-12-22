@@ -174,7 +174,7 @@ kbd { font: 600 11px Manrope, sans-serif; border: 1px solid currentColor; border
 .desk-ev button { border: 0; background: none; cursor: pointer; color: inherit; padding: 0; }
 
 /* Layar MacBook (halaman web di dalam layar) */
-.scr { display: flex; flex-direction: column; background: #fffdf7; color: var(--navy); font-family: Manrope, sans-serif; overflow: hidden; border-radius: 6px; }
+.scr { display: flex; flex-direction: column; background: #fffdf7; color: var(--navy); font-family: Manrope, sans-serif; overflow: hidden; border-radius: 16px 16px 8px 8px; }
 .scr-bar { display: flex; align-items: center; gap: 24px; padding: 16px 32px; border-bottom: 1px solid var(--line); font-size: 18px; }
 .scr-bar > b { font-size: 22px; }
 .scr-bar nav { display: flex; gap: 4px; margin-left: auto; }
@@ -204,9 +204,9 @@ kbd { font: 600 11px Manrope, sans-serif; border: 1px solid currentColor; border
 .scr-timeline b { font-size: 22px; }
 .scr-timeline em { font-size: 17px; }
 .scr-end { text-align: left; }
-.scr-notch { position: absolute; left: 50%; top: 0; width: 128px; height: 26px; translate: -50% 0; background: #050506; border-radius: 0 0 10px 10px; }
+.scr-notch { position: absolute; left: 50%; top: 0; width: 156px; height: 29px; translate: -50% 0; background: #050506; border-radius: 0 0 12px 12px; }
 .scr-menubar {
-  position: relative; display: flex; justify-content: space-between; align-items: center; height: 26px; padding: 0 16px;
+  position: relative; display: flex; justify-content: space-between; align-items: center; height: 29px; padding: 0 16px;
   background: rgba(236, 236, 240, 0.96); font: 600 13px -apple-system, Manrope, sans-serif; color: #1d1d1f;
 }
 .scr-menubar span { display: flex; gap: 18px; }
@@ -792,3 +792,38 @@ html[data-desk='night'] .desk-veil { background: radial-gradient(circle at 50% 4
     background: linear-gradient(to top, rgba(10, 14, 28, 0.6), rgba(10, 14, 28, 0));
   }
 }
+
+.scr-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+a.desk-btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+.desk-beat-cta.ghost2 { margin-left: 10px; border-color: transparent; text-decoration: underline; text-underline-offset: 4px; }
+
+/* tombol ajakan di teks bab: tulisan polos seperti "Download CV", tanpa kapsul */
+.desk-beat-cta, .desk-beat-cta.ghost2 {
+  position: relative; min-height: 0; margin-top: 20px; margin-right: 26px; margin-left: 0; padding: 6px 0; gap: 8px;
+  border: 0; border-radius: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  color: #fffdf7; font: 500 12px Manrope, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; text-decoration: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 14px rgba(0, 0, 0, 0.35);
+}
+.desk-beat-cta::after { content: ''; position: absolute; left: 0; right: 0; bottom: 2px; height: 1px; background: currentColor; transform: scaleX(0.3); transform-origin: left; transition: transform 0.3s ease; }
+.desk-beat-cta:hover { background: none; color: #fff; }
+.desk-beat-cta:hover::after { transform: scaleX(1); }
+.desk-beat.right .desk-beat-cta { margin-right: 0; margin-left: 26px; }
+.desk-beat.right .desk-beat-cta::after { transform-origin: right; }
+@media (max-width: 640px) { .desk-beat.right .desk-beat-cta { margin-left: 0; margin-right: 26px; } .desk-beat.right .desk-beat-cta::after { transform-origin: left; } }
+/* tombol "Add" kalender: juga tulisan polos */
+.cal-plus { min-height: 0; padding: 6px 0; border: 0; border-radius: 0; background: none; text-decoration: underline; text-underline-offset: 4px; }
+.cal-plus:hover { background: none; color: #fff; text-shadow: inherit; }
+
+/* ajakan scroll: trackpad + dua jari mengusap ke bawah */
+.desk-pad { width: 46px; height: 35px; overflow: visible; }
+.desk-pad-hand { animation: desk-swipe 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.desk-pad-trail { opacity: 0; animation: desk-trail 2.2s ease-in-out infinite; }
+@keyframes desk-swipe {
+  0% { transform: translateY(-5px); opacity: 0; }
+  18% { opacity: 1; }
+  65% { transform: translateY(4px); opacity: 1; }
+  100% { transform: translateY(6px); opacity: 0; }
+}
+@keyframes desk-trail { 0%, 20% { opacity: 0; } 45% { opacity: 0.5; } 70%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .desk-pad-hand, .desk-pad-trail { animation: none; } .desk-pad-trail { opacity: 0.4; } }

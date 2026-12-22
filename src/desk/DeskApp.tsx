@@ -34,14 +34,14 @@ function hasWebGL() {
 }
 
 /** Bab cerita saat scroll: tiap bab menampilkan satu benda + fungsinya (urutan = STORY di Desk3D). */
-const BEATS: { k?: ObjKey; side: 'left' | 'right'; tag?: string; big: string; small: string; cta?: string }[] = [
+const BEATS: { k?: ObjKey; side: 'left' | 'right'; tag?: string; big: string; small: string; cta?: string; k2?: ObjKey; cta2?: string }[] = [
   { side: 'left', big: "Hi, I'm Ela.", small: 'Web developer & graphic designer. Scroll to look around my desk.' },
   { k: 'laptop', side: 'left', tag: '01 · About me', big: 'Get to know me on my MacBook.', small: 'Who I am, my skills, and my experience.', cta: 'Open MacBook' },
   { k: 'board', side: 'right', tag: '02 · Guestbook', big: 'Pin a note on my board.', small: 'Leave a sticky note for me, or tap the clock below to ring it.', cta: 'Write a note' },
   { k: 'ipad', side: 'right', tag: '03 · Projects', big: 'My design & web work lives on the iPad.', small: 'Lanyards, tees, posters, all the way to a school website.', cta: 'See projects' },
   { k: 'cv', side: 'right', tag: '04 · Resume', big: 'My resume is in the kraft envelope.', small: 'View it right here or download it.', cta: 'Open resume' },
   { k: 'airpods', side: 'left', tag: '05 · Music', big: 'Some music while you browse?', small: 'Five calm instrumental tracks. Just click the AirPods.', cta: 'Play music' },
-  { k: 'notebook', side: 'left', tag: '06 · Doodle', big: 'Grab a pencil and doodle in my notebook.', small: 'Pencil, pen, highlighter, and eraser are right beside it.', cta: 'Open notebook' },
+  { k: 'notebook', side: 'left', tag: '06 · Doodle', big: 'Grab a pencil and doodle in my notebook.', small: 'Pencil, pen, highlighter and eraser are right beside it. Need a break? Stop by the matcha: take a sip, or make a fresh glass yourself.', cta: 'Open notebook', k2: 'matcha', cta2: 'Have a matcha' },
   { k: 'phone', side: 'left', tag: '07 · Order', big: 'Want to order? Chat on the iPhone.', small: 'Your message goes straight to my WhatsApp.', cta: 'Chat now' },
   { k: 'calendar', side: 'left', tag: '08 · Schedule & mood', big: 'Check my calendar, tap the lamp.', small: "See when I'm busy, or switch between day and night.", cta: 'Open calendar' },
 ]
@@ -143,12 +143,16 @@ export default function DeskApp() {
     }
     evs.forEach((ev) => addEventListener(ev, wake, true))
     document.addEventListener('visibilitychange', wakeOnVisible)
+    addEventListener('pageshow', wakeOnVisible)
+    addEventListener('focus', wakeOnVisible)
     // suara pembuka; kalau browser memblokir, ia diputar saat klik pertama
     const t = setTimeout(playIntro, 400)
     return () => {
       clearTimeout(t)
       evs.forEach((ev) => removeEventListener(ev, wake, true))
       document.removeEventListener('visibilitychange', wakeOnVisible)
+      removeEventListener('pageshow', wakeOnVisible)
+      removeEventListener('focus', wakeOnVisible)
     }
   }, [])
 
@@ -320,7 +324,7 @@ export default function DeskApp() {
               <section key={i} className="desk-intro-cue" style={{ opacity: o, visibility: o > 0.01 ? 'visible' : 'hidden' }}>
                 <h2 className="sr-only">{b.big}</h2>
                 <p className="sr-only">{b.small}</p>
-                <span className="desk-scrollcue"><i className="desk-mouse" aria-hidden="true" />Scroll to explore</span>
+                <span className="desk-scrollcue"><TrackpadCue />Scroll to explore</span>
               </section>
             )
           return (
@@ -331,6 +335,11 @@ export default function DeskApp() {
               {b.k && b.cta && (
                 <button className="desk-beat-cta" tabIndex={o > 0.5 ? 0 : -1} onClick={() => select(b.k!)}>
                   {b.cta} <span aria-hidden="true">→</span>
+                </button>
+              )}
+              {b.k2 && b.cta2 && (
+                <button className="desk-beat-cta ghost2" tabIndex={o > 0.5 ? 0 : -1} onClick={() => select(b.k2!)}>
+                  {b.cta2} <span aria-hidden="true">→</span>
                 </button>
               )}
             </section>
@@ -450,11 +459,33 @@ function Outro({ show, onTop }: { show: boolean; onTop: () => void }) {
           })}
         </ul>
         <button className="desk-totop" tabIndex={show ? 0 : -1} onClick={onTop}>
-          <span aria-hidden="true">↑</span> Back to the start
+          Back to the start
         </button>
         <p className="desk-outro-foot">© {new Date().getFullYear()} Nur Laela Khusniarti · Purwokerto, Indonesia</p>
       </div>
     </section>
+  )
+}
+
+/** Ikon trackpad dengan dua jari yang mengusap ke bawah (ajakan scroll). */
+function TrackpadCue() {
+  return (
+    <svg className="desk-pad" viewBox="0 0 64 48" aria-hidden="true">
+      <rect x="4" y="4" width="56" height="40" rx="8" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.85" />
+      <g className="desk-pad-hand">
+        {/* jejak usapan */}
+        <path d="M28 9v5M34 9v5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" className="desk-pad-trail" />
+        {/* dua jari + telapak */}
+        <path
+          d="M26.5 30V16.5a2 2 0 0 1 4 0V26M30.5 26V15.5a2 2 0 0 1 4 0V27M34.5 27v-3a2 2 0 0 1 4 0v5.5c0 5-3.2 9-8 9h-1.5c-3.6 0-5.6-2-7.2-4.8l-2.3-4a1.9 1.9 0 0 1 3.1-2.1l1.9 2.4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+    </svg>
   )
 }
 

@@ -16,7 +16,7 @@ export const OBJ = {
   // stand: pelat bawah, lalu papan miring yang ujung depannya di (y, z) berikut
   stand: { cx: 70, base: { w: 22, d: 19, cz: 35 }, plate: { w: 27, len: 25, frontY: 6.2, frontZ: 45 } },
   // MacBook Air M2 13,6" (Midnight): 30,41 × 21,5 × 1,13 cm, layar 28,9 × 18,8 cm
-  mac: { w: 30.41, d: 21.5, h: 1.13, lidH: 21.2, lidT: 0.48, inset: 0.15, scrW: 28.9, scrH: 18.8, scrY: 10.95 },
+  mac: { w: 30.41, d: 21.5, h: 1.13, lidH: 21.2, lidT: 0.48, inset: 0.15, scrW: 29.3, scrH: 19.05, scrY: 11.13 },
   // iPad mini (biru) 13,48 × 19,54 × 0,63 cm, rebahan di atas Smart Folio
   ipad: { cx: 47, cz: 50, w: 13.48, d: 19.54, t: 0.63, lift: 0.34, scrW: 12.1, scrH: 18.1 },
   // amplop coklat berisi CV, bukaan menghadap dinding
@@ -41,7 +41,7 @@ export const OBJ = {
   // buku catatan spiral (A5) + alat tulis di sebelahnya
   notebook: { cx: 96, cz: 54, w: 14.8, d: 21, rot: -0.06 },
   // tempat pensil di belakang jam (seperti meja asli), alatnya bisa diambil
-  holder: { cx: 97.5, cz: 19.5, r: 3.6, h: 9 },
+  holder: { cx: 92.5, cz: 19.5, r: 3.6, h: 9 },
   eraser: { cx: 112, cz: 62, rot: 0.5 },
   // pensil, pulpen, stabilo rebahan di samping buku: [x, z ujung, putar]
   tools: { pencil: [106, 63, 0.04], pen: [108, 62, -0.03], marker: [110.4, 60, 0.05] } as Record<'pencil' | 'pen' | 'marker', [number, number, number]>,

@@ -87,13 +87,13 @@ export function LaptopOnStand({ screen, live }: { screen: THREE.Texture; live?: 
   const tilt = deg(STAND_TILT)
   const lidBack = deg(LID_DEG - 90)
   const kb = useKeyboard()
-  const glass = useMemo(() => roundedPlane(m.w - 0.14, m.lidH - 0.14, 1.05), [m.w, m.lidH])
-  const display = useMemo(() => roundedPlane(m.scrW, m.scrH, 0.35), [m.scrW, m.scrH])
+  const glass = useMemo(() => roundedPlane(m.w - 0.2, m.lidH - 0.2, 0.98), [m.w, m.lidH])
+  const display = useMemo(() => roundedPlane(m.scrW, m.scrH, 0.42), [m.scrW, m.scrH])
   const notch = useMemo(() => {
     // persegi panjang menggantung dari tepi atas layar, sudut bawah membulat
-    const w = 3.2
-    const h = 0.66
-    const r = 0.26
+    const w = 3.9
+    const h = 0.72
+    const r = 0.3
     const sh = new THREE.Shape()
     sh.moveTo(-w / 2, 0)
     sh.lineTo(w / 2, 0)
@@ -102,7 +102,7 @@ export function LaptopOnStand({ screen, live }: { screen: THREE.Texture; live?: 
     sh.lineTo(-w / 2 + r, -h)
     sh.quadraticCurveTo(-w / 2, -h, -w / 2, -h + r)
     sh.closePath()
-    return new THREE.ShapeGeometry(sh, 8)
+    return new THREE.ShapeGeometry(sh, 16)
   }, [])
 
   // titik di bawah papan tempat lengan menempel
@@ -218,7 +218,7 @@ export function LaptopOnStand({ screen, live }: { screen: THREE.Texture; live?: 
             <mesh position={[0, m.scrY + m.scrH / 2 + 0.02, 0.016]} geometry={notch}>
               <meshBasicMaterial color="#020203" />
             </mesh>
-            <mesh position={[0, m.scrY + m.scrH / 2 + 0.22, 0.02]}>
+            <mesh position={[0, m.scrY + m.scrH / 2 + 0.26, 0.02]}>
               <circleGeometry args={[0.08, 16]} />
               <meshStandardMaterial color="#1A2230" roughness={0.1} metalness={0.5} />
             </mesh>

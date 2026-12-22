@@ -36,7 +36,7 @@ export function slab(w: number, d: number, t: number, r: number, bevel = 0.1) {
     bevelThickness: bevel,
     bevelSize: bevel,
     bevelSegments: 4,
-    curveSegments: 18,
+    curveSegments: 32,
   })
   g.rotateX(-Math.PI / 2)
   g.translate(0, bevel, 0)
@@ -47,7 +47,7 @@ export function slab(w: number, d: number, t: number, r: number, bevel = 0.1) {
 
 /** Bidang datar bersudut bulat dengan UV 0..1 (untuk layar & kaca). */
 export function roundedPlane(w: number, h: number, r: number) {
-  const g = new THREE.ShapeGeometry(roundedRectShape(w, h, r), 18)
+  const g = new THREE.ShapeGeometry(roundedRectShape(w, h, r), 32)
   const p = g.attributes.position as THREE.BufferAttribute
   const uv = new Float32Array(p.count * 2)
   for (let i = 0; i < p.count; i++) {
