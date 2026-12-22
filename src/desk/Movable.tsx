@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { DESK } from './scene'
+import { BRICK, DESK } from './scene'
 import { EDIT, ON_WALL, ZERO, layout, selection, useLayout, useSelected, type MovKey } from './layout'
 
 /* ------------------------------------------------------------ mode edit: geser benda sendiri */
@@ -50,6 +50,25 @@ function snapMove(k: MovKey, x: number, y: number, z: number, free: boolean) {
     let best: number | undefined
     for (const t of list) if (Math.abs(t - v) < SNAP && (best === undefined || Math.abs(t - v) < Math.abs(best - v))) best = t
     return best
+  }
+  // saklar & stop kontak: menempel pas di tengah bata wallpaper (baris & kolomnya)
+  if (k === 'plates') {
+    const cy = c.y + y
+    const n = Math.round((cy - BRICK.y0) / BRICK.h - 0.5)
+    const rowY = BRICK.y0 + (n + 0.5) * BRICK.h
+    // baris dihitung dari atas ubin; baris ganjil bergeser setengah bata
+    const r = BRICK.rows - 1 - (((n % BRICK.rows) + BRICK.rows) % BRICK.rows)
+    const off = r % 2 ? 0 : BRICK.w / 2
+    const j = Math.round((c.x + x - BRICK.x0 - off - BRICK.w / 2) / BRICK.w)
+    const colX = BRICK.x0 + off + BRICK.w / 2 + j * BRICK.w
+    if (Math.abs(rowY - cy) < SNAP * 2.5) {
+      y = rowY - c.y
+      ys.push(rowY)
+    }
+    if (Math.abs(colX - (c.x + x)) < SNAP * 2.5) {
+      x = colX - c.x
+      xs.push(colX)
+    }
   }
   const g: Guides = { wall }
   const tx = near(c.x + x, xs)

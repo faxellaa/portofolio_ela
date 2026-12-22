@@ -52,14 +52,15 @@ function Pot({ r, h, color }: { r: number; h: number; color: string }) {
 }
 
 /** Tanaman daun lebar (seperti foto kiri): banyak tangkai dengan daun oval mengilap. */
-function BroadLeafPlant() {
+function BroadLeafPlant({ away }: { away: number }) {
   const { leaves, stems } = useMemo(() => {
     seed = 31
     const leafParts: THREE.BufferGeometry[] = []
     const stemParts: THREE.BufferGeometry[] = []
     const N = 20
     for (let i = 0; i < N; i++) {
-      const ang = (i / N) * Math.PI * 2 + rnd() * 0.5
+      // daun hanya menyebar ke sisi luar (menjauhi meja), tidak masuk ke atas meja
+      const ang = away + ((i / (N - 1)) * 2 - 1) * 1.6 + (rnd() - 0.5) * 0.2
       const lean = 0.12 + rnd() * 0.3
       const h = 50 + rnd() * 38
       const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang))
@@ -82,7 +83,7 @@ function BroadLeafPlant() {
       }
     }
     return { leaves: mergeGeometries(leafParts), stems: mergeGeometries(stemParts) }
-  }, [])
+  }, [away])
   return (
     <group>
       <Pot r={13} h={30} color="#EDEBE6" />
@@ -99,15 +100,15 @@ function BroadLeafPlant() {
 }
 
 /** Palem (seperti foto kanan): pelepah melengkung dengan banyak anak daun ramping. */
-function PalmPlant() {
+function PalmPlant({ away }: { away: number }) {
   const { leaves, stems } = useMemo(() => {
     seed = 77
     const leafParts: THREE.BufferGeometry[] = []
     const stemParts: THREE.BufferGeometry[] = []
     const F = 8
     for (let f = 0; f < F; f++) {
-      const ang = (f / F) * Math.PI * 2 + rnd() * 0.4
-      const reach = 34 + rnd() * 22
+      const ang = away + ((f / (F - 1)) * 2 - 1) * 1.65 + (rnd() - 0.5) * 0.15
+      const reach = 26 + rnd() * 12
       const h = 55 + rnd() * 30
       const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang))
       const p0 = new THREE.Vector3(0, 0, 0)
@@ -135,7 +136,7 @@ function PalmPlant() {
       }
     }
     return { leaves: mergeGeometries(leafParts), stems: mergeGeometries(stemParts) }
-  }, [])
+  }, [away])
   return (
     <group>
       <Pot r={12} h={28} color="#D9D4CB" />
@@ -155,14 +156,15 @@ function PalmPlant() {
 export function PlantLeft() {
   return (
     <group position={[-20, FLOOR, 12]}>
-      <BroadLeafPlant />
+      {/* arah sudut 0 = +x; tanaman kiri menyebar ke kiri (π) */}
+      <BroadLeafPlant away={Math.PI} />
     </group>
   )
 }
 export function PlantRight() {
   return (
-    <group position={[DESK.w + 18, FLOOR, 12]} rotation={[0, 0.6, 0]}>
-      <PalmPlant />
+    <group position={[DESK.w + 18, FLOOR, 12]}>
+      <PalmPlant away={0} />
     </group>
   )
 }

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { DESK, OBJ } from './scene'
+import { BRICK, DESK, OBJ } from './scene'
 import { canvasTexture } from './textures'
 import { Movable } from './Movable'
 import { EDIT } from './layout'
@@ -427,7 +427,6 @@ function Bookshelf({ night }: { night: boolean }) {
  * Wallpaper bata busa 3D putih: tekstur warna + peta timbul (bump) dari kanvas.
  * Satu ubin = 3 bata × 8 baris (60 × 65,6 cm), baris selang-seling bergeser setengah bata.
  */
-const BRICK = { w: 20, h: 8.2, cols: 3, rows: 8 }
 function useBrickWall() {
   return useMemo(() => {
     const W = 1024
