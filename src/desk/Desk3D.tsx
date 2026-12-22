@@ -25,6 +25,8 @@ import { Calendar3D } from './Calendar3D'
 import { Room, WallPlates } from './Room'
 import { EDIT, ZERO, layout, movOf, useLayout, type MovKey } from './layout'
 import { EditController, EditGuides, Movable } from './Movable'
+import { MAC_ICONS, drawMacIcon } from './macIcons'
+import { useScreenDark } from './screenTheme'
 
 const NAVY = '#1B2A4A'
 const deg = THREE.MathUtils.degToRad
@@ -242,10 +244,14 @@ function Pickable({ k, children, hovered, setHovered, onSelect, labelAt, focus }
 }
 
 /* ------------------------------------------------------------ tekstur layar (saat belum di-zoom) */
-function useMacScreen() {
-  return useMemo(() => {
+function useMacScreen(dark: boolean) {
+  const tex = useMemo(() => {
+    // warna bagian web (kartu ID tetap putih seperti aslinya)
+    const T = dark
+      ? { bg: '#11151E', ink: '#E9EDF6', ink2: '#A9B3C8', line: '#283043', badge: 'rgba(46,158,91,0.18)', badgeInk: '#7FD9A3', btnInk: '#11151E', holder: 'rgba(255,255,255,0.14)', holderLine: 'rgba(255,255,255,0.3)' }
+      : { bg: '#FFFDF7', ink: NAVY, ink2: '#3D4C6B', line: '#E4E7EC', badge: '#E7F5EC', badgeInk: '#1E6B40', btnInk: '#FFFFFF', holder: 'rgba(244,247,251,0.95)', holderLine: '#C3CCD8' }
     const t = canvasTexture(1216, 791, (g, w, h) => {
-      g.fillStyle = '#FFFDF7'
+      g.fillStyle = T.bg
       g.fillRect(0, 0, w, h)
       // bar menu macOS (gelap di atas wallpaper) + toolbar Safari gelap, sama dengan layar saat di-zoom
       const wp = g.createLinearGradient(0, 0, w, 30)
@@ -254,13 +260,10 @@ function useMacScreen() {
       wp.addColorStop(0.62, '#5F5046')
       wp.addColorStop(1, '#7D6A5B')
       g.fillStyle = wp
-      g.fillRect(0, 0, w, 31)
+      // wallpaper sampai di balik toolbar (tanpa celah putih di antara bar menu & Safari)
+      g.fillRect(0, 0, w, 86)
       g.fillStyle = '#fff'
-      g.save()
-      g.translate(18, 6)
-      g.scale(1.15, 1.15)
-      g.fill(new Path2D('M11.2 8.5c0-1.5 1.2-2.2 1.3-2.3-.7-1-1.8-1.2-2.2-1.2-.9-.1-1.8.6-2.3.6s-1.2-.5-2-.5C4.9 5.1 3.9 5.7 3.4 6.7c-1.1 1.9-.3 4.7.8 6.2.5.7 1.1 1.6 1.9 1.5.8 0 1-.5 2-.5s1.2.5 2 .5c.8 0 1.3-.8 1.8-1.5.6-.8.8-1.6.8-1.6s-1.5-.6-1.5-2.3zM9.8 4c.4-.5.7-1.2.6-1.9-.6 0-1.3.4-1.8.9-.4.4-.7 1.1-.6 1.8.7.1 1.3-.3 1.8-.8z'))
-      g.restore()
+      drawMacIcon(g, MAC_ICONS.apple, 19, 6, 17)
       g.font = '700 13.5px -apple-system, Manrope, sans-serif'
       g.fillText('Safari', 46, 21)
       g.font = '500 13.5px -apple-system, Manrope, sans-serif'
@@ -279,53 +282,23 @@ function useMacScreen() {
       g.textAlign = 'right'
       g.fillText(date, w - 18, 21)
       g.textAlign = 'left'
-      g.strokeStyle = '#fff'
-      g.lineCap = 'round'
-      g.lineJoin = 'round'
+      // ikon kanan, dari kanan ke kiri (ukuran & jarak seperti macOS)
       let rx = w - 18 - g.measureText(date).width - 22
-      // control center: dua kapsul dengan titik
-      g.lineWidth = 1.4
-      roundRect(g, rx - 16, 9, 16, 5.5, 2.75)
-      g.stroke()
-      roundRect(g, rx - 16, 16.5, 16, 5.5, 2.75)
-      g.stroke()
-      g.beginPath()
-      g.arc(rx - 12.5, 11.75, 1.6, 0, Math.PI * 2)
-      g.arc(rx - 3.5, 19.25, 1.6, 0, Math.PI * 2)
-      g.fill()
-      rx -= 16 + 20
-      // wifi: tiga busur
-      g.lineWidth = 1.9
-      for (const [rr, op] of [[11, 1], [7.2, 1], [3.4, 1]] as const) {
-        g.globalAlpha = op
-        g.beginPath()
-        g.arc(rx - 8, 23, rr, -Math.PI * 0.76, -Math.PI * 0.24)
-        g.stroke()
+      const put = (ic: (typeof MAC_ICONS)['wifi'], hh: number, y: number, gap = 22) => {
+        const ww = (ic.w / ic.h) * hh
+        rx -= ww
+        drawMacIcon(g, ic, rx, y, hh)
+        rx -= gap
       }
-      g.beginPath()
-      g.arc(rx - 8, 22.4, 1.3, 0, Math.PI * 2)
-      g.fill()
-      g.globalAlpha = 1
-      rx -= 16 + 20
-      // baterai
-      g.lineWidth = 1.2
-      g.globalAlpha = 0.6
-      roundRect(g, rx - 25, 9.5, 22, 11, 3.2)
-      g.stroke()
-      g.fillRect(rx - 2, 13, 1.6, 4)
-      g.globalAlpha = 1
-      roundRect(g, rx - 23.2, 11.3, 14, 7.4, 1.6)
-      g.fill()
-      rx -= 25 + 20
-      // cuaca
+      put(MAC_ICONS.control, 16, 7.5)
+      put(MAC_ICONS.wifi, 13.5, 8.5)
+      put(MAC_ICONS.battery, 13.5, 8.5, 24)
+      g.fillStyle = '#fff'
       g.textAlign = 'right'
       g.fillText('24°C', rx, 21)
-      const tw = g.measureText('24°C').width
+      rx -= g.measureText('24°C').width + 5
       g.textAlign = 'left'
-      g.save()
-      g.translate(rx - tw - 22, 9)
-      g.fill(new Path2D('M5.2 13.2h10a3.6 3.6 0 0 0 .5-7.2A5.4 5.4 0 0 0 5.4 4.7 4.3 4.3 0 0 0 5.2 13.2z'))
-      g.restore()
+      put(MAC_ICONS.cloud, 13, 9)
       // toolbar Safari
       g.fillStyle = '#2B2A2E'
       roundRect(g, 0, 32, w, 54, 11)
@@ -436,47 +409,47 @@ function useMacScreen() {
       g.stroke()
       g.globalAlpha = 1
       g.textAlign = 'left'
-      g.fillStyle = '#FFFDF7'
+      g.fillStyle = T.bg
       g.fillRect(0, 86, w, h - 86)
       g.translate(0, 50)
-      g.fillStyle = NAVY
+      g.fillStyle = T.ink
       g.font = '700 25px Manrope, sans-serif'
       g.fillText('my portfolio', 44, 78)
       g.font = '500 21px Manrope, sans-serif'
       g.textAlign = 'right'
       g.fillText('About · Skills · Experience · Projects · Resume', w - 44, 78)
       g.textAlign = 'left'
-      g.fillStyle = '#E4E7EC'
+      g.fillStyle = T.line
       g.fillRect(0, 104, w, 2)
       roundRect(g, 44, 150, 290, 44, 22)
-      g.fillStyle = '#E7F5EC'
+      g.fillStyle = T.badge
       g.fill()
       g.fillStyle = '#2E9E5B'
       g.beginPath()
       g.arc(70, 172, 8, 0, Math.PI * 2)
       g.fill()
-      g.fillStyle = '#1E6B40'
+      g.fillStyle = T.badgeInk
       g.font = '600 21px Manrope, sans-serif'
       g.fillText('Open for freelance work', 88, 180)
-      g.fillStyle = NAVY
+      g.fillStyle = T.ink
       g.font = '800 64px Manrope, sans-serif'
       g.fillText("Hi, I'm Ela.", 44, 282)
       g.fillText('I build websites', 44, 356)
       g.fillText('& design.', 44, 430)
-      g.fillStyle = '#3D4C6B'
+      g.fillStyle = T.ink2
       g.font = '500 25px Manrope, sans-serif'
       wrapText(g, 'Web developer & graphic designer studying Informatics Engineering at UMP. Need a website or a design? Let\'s talk.', 44, 490, 620, 36)
       roundRect(g, 44, 590, 230, 64, 16)
-      g.fillStyle = NAVY
+      g.fillStyle = T.ink
       g.fill()
-      g.fillStyle = '#fff'
+      g.fillStyle = T.btnInk
       g.font = '700 24px Manrope, sans-serif'
       g.fillText('See projects', 78, 630)
       roundRect(g, 292, 590, 250, 64, 16)
       g.lineWidth = 3
-      g.strokeStyle = NAVY
+      g.strokeStyle = T.ink
       g.stroke()
-      g.fillStyle = NAVY
+      g.fillStyle = T.ink
       g.fillText('Order now', 320, 630)
       // ID card di lanyard (sama seperti versi web yang hidup)
       const photo = img('/images/web/ela.jpg', () => t.redraw())
@@ -494,11 +467,11 @@ function useMacScreen() {
       g.shadowColor = 'rgba(27,42,74,0.25)'
       g.shadowBlur = 30
       g.shadowOffsetY = 14
-      g.fillStyle = 'rgba(244,247,251,0.95)'
+      g.fillStyle = T.holder
       roundRect(g, cxm - 168, 258, 336, 500, 18)
       g.fill()
       g.restore()
-      g.strokeStyle = '#C3CCD8'
+      g.strokeStyle = T.holderLine
       g.lineWidth = 2
       roundRect(g, cxm - 168, 258, 336, 500, 18)
       g.stroke()
@@ -570,7 +543,9 @@ function useMacScreen() {
       g.restore()
     })
     return t.tex
-  }, [])
+  }, [dark])
+  useEffect(() => () => tex.dispose(), [tex])
+  return tex
 }
 
 function useIpadScreen() {
@@ -794,7 +769,7 @@ function NightLights({ night, lite, lampTarget, sunTarget, blinds, head }: {
 
 export function Desk3D(p: DeskProps) {
   const { night, reduced, shake, focus } = p
-  const macTex = useMacScreen()
+  const macTex = useMacScreen(useScreenDark())
   const ipadTex = useIpadScreen()
   const phoneTex = usePhoneScreen()
   const blinds = useBlinds()

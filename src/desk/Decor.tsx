@@ -374,16 +374,19 @@ const RECIPE: Record<Kind, { k: Step; label: string; to: number; color: string }
     { k: 'stir', label: 'Stir it gently', to: 1, color: '#93B65E' },
   ],
 }
-/** es batu tersebar melingkar di gelas: (sudut, jarak dari tengah, tumpukan saat gelas kosong, putaran) */
+/**
+ * es batu tersebar di seluruh gelas: (sudut, jarak dari tengah, tumpukan saat gelas kosong, putaran,
+ * kedalaman: 0 = dasar gelas, 1 = mengapung di permukaan)
+ */
 const ICE = [
-  [0.2, 1.5, 0, 0.3],
-  [1.25, 1.35, 0, 1.1],
-  [2.3, 1.55, 0, 2.2],
-  [3.35, 1.4, 1, 0.8],
-  [4.35, 1.5, 1, 1.9],
-  [5.35, 1.3, 1, 2.6],
+  [0.2, 1.2, 0, 0.3, 1],
+  [2.25, 1.15, 0, 1.1, 1],
+  [4.3, 1.2, 0, 2.2, 0.95],
+  [1.2, 1.1, 1, 0.8, 0.55],
+  [3.3, 1.15, 1, 1.9, 0.5],
+  [5.3, 1.0, 2, 2.6, 0.12],
 ] as const
-const ICE_S = 1.35
+const ICE_S = 1.62
 const STEP_SEC = 1.9
 
 const CARAFE_BLACK = { color: '#1B1C1F', metalness: 0.55, roughness: 0.42 }
@@ -798,15 +801,16 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
       if (p > 0 && p < 1) p = iceT.current[i] = Math.min(1, p + dt * 2.6)
       m.visible = show && p > 0
       if (!m.visible) return
-      const [ang, rad, layer, r] = ICE[i]
+      const [ang, rad, layer, r, depth] = ICE[i]
       // lapisan kedua diputar setengah langkah supaya tidak menumpuk tepat di atas yang bawah
       const a2 = ang + layer * 0.5
       const x = Math.cos(a2) * rad
       const z = Math.sin(a2) * rad
-      const rest = 0.6 + ICE_S / 2 + layer * (ICE_S * 0.85)
-      // es mengapung menyebar di permukaan, sedikit menyembul & bergoyang pelan
+      const rest = 0.6 + ICE_S / 2 + layer * (ICE_S * 0.8)
+      // tersebar: ada yang di dasar, di tengah, dan yang mengapung sedikit menyembul; bergoyang pelan
       const bob = Math.sin(t * 0.9 + i * 1.7) * 0.06
-      const float = s.shown > 0.05 ? Math.min(top - ICE_S * 0.22 - (i % 2) * 0.35 + bob, M.h - ICE_S / 2 - 0.2) : rest
+      const surf = Math.min(top - ICE_S * 0.25 + bob, M.h - ICE_S / 2 - 0.2)
+      const float = s.shown > 0.05 ? rest + (surf - rest) * depth : rest
       const y = Math.max(rest, float)
       const fall = 1 - Math.pow(1 - p, 3)
       m.position.set(M.cx + x, y + (1 - fall) * 10, M.cz + z)
@@ -964,12 +968,7 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
           raycast={() => null}
         >
           {/* es bening: tembus pandang dengan pantulan tajam di permukaan */}
-          <meshPhysicalMaterial color="#E6F4FA" roughness={0.04} metalness={0} clearcoat={1} clearcoatRoughness={0.02} ior={1.31} specularIntensity={1} transparent opacity={0.3} depthWrite={false} envMapIntensity={2.6} />
-          {/* inti es sedikit keruh seperti es batu asli */}
-          <mesh scale={[0.5, 0.42, 0.5]} raycast={() => null} renderOrder={3}>
-            <boxGeometry args={[ICE_S, ICE_S, ICE_S]} />
-            <meshBasicMaterial color="#FFFFFF" transparent opacity={0.12} depthWrite={false} toneMapped={false} />
-          </mesh>
+          <meshPhysicalMaterial color="#EAF6FB" roughness={0.05} metalness={0} clearcoat={1} clearcoatRoughness={0.02} ior={1.31} specularIntensity={1} transparent opacity={0.26} depthWrite={false} envMapIntensity={2.6} />
         </RoundedBox>
       ))}
       {/* uap hangat */}

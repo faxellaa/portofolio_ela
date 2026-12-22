@@ -174,7 +174,7 @@ kbd { font: 600 11px Manrope, sans-serif; border: 1px solid currentColor; border
 .desk-ev button { border: 0; background: none; cursor: pointer; color: inherit; padding: 0; }
 
 /* Layar MacBook (halaman web di dalam layar) */
-.scr { display: flex; flex-direction: column; background: #2B2A2E; color: var(--navy); font-family: Manrope, sans-serif; overflow: hidden; border-radius: 16px 16px 8px 8px; }
+.scr { display: flex; flex-direction: column; background: linear-gradient(100deg, #6E5A4A 0%, #8C7663 38%, #5F5046 62%, #7D6A5B 100%); color: var(--navy); font-family: Manrope, sans-serif; overflow: hidden; border-radius: 16px 16px 8px 8px; }
 .scr-bar { background: #fffdf7; display: flex; align-items: center; gap: 24px; padding: 16px 32px; border-bottom: 1px solid var(--line); font-size: 18px; }
 .scr-bar > b { font-size: 22px; }
 .scr-bar nav { display: flex; gap: 4px; margin-left: auto; }
@@ -215,9 +215,10 @@ kbd { font: 600 11px Manrope, sans-serif; border: 1px solid currentColor; border
 .scr-menubar > span { display: flex; align-items: center; gap: 19px; }
 .scr-menubar span span { font-weight: 500; }
 .scr-menu-l svg { margin-right: 2px; translate: 0 -1px; }
-.scr-menu-r { gap: 16px !important; padding-right: 2px; }
+.scr-menu-r { gap: 20px !important; padding-right: 2px; }
 .scr-menu-r svg { display: block; }
 .scr-wx { display: flex; align-items: center; gap: 5px; }
+.scr-wx svg { translate: 0 1px; }
 /* toolbar Safari, mode gelap */
 .scr-safari {
   position: relative; flex: none; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 14px 0 18px;

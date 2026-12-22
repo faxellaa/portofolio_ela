@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { profile } from '../data/profile'
 import { navigate } from '../router'
 import { sfx } from './sound'
+import { MAC_ICONS, type MacIcon } from './macIcons'
+import { screenTheme, useScreenDark } from './screenTheme'
 
 /** Lebar & tinggi layar dalam px. Dengan distanceFactor 10: 1156px = 28,9 cm (lebar layar MacBook Air M2). */
 export const SCREEN_PX = { w: 1172, h: 762 }
@@ -23,39 +25,11 @@ function useClock() {
 
 /* ikon-ikon kecil bar menu & Safari (SVG sederhana, garis putih) */
 const I = {
-  apple: (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M11.2 8.5c0-1.5 1.2-2.2 1.3-2.3-.7-1-1.8-1.2-2.2-1.2-.9-.1-1.8.6-2.3.6s-1.2-.5-2-.5C4.9 5.1 3.9 5.7 3.4 6.7c-1.1 1.9-.3 4.7.8 6.2.5.7 1.1 1.6 1.9 1.5.8 0 1-.5 2-.5s1.2.5 2 .5c.8 0 1.3-.8 1.8-1.5.6-.8.8-1.6.8-1.6s-1.5-.6-1.5-2.3zM9.8 4c.4-.5.7-1.2.6-1.9-.6 0-1.3.4-1.8.9-.4.4-.7 1.1-.6 1.8.7.1 1.3-.3 1.8-.8z"
-      />
-    </svg>
-  ),
-  cloud: (
-    <svg viewBox="0 0 20 14" width="17" height="12" aria-hidden="true">
-      <path fill="currentColor" d="M5.2 13.2h10a3.6 3.6 0 0 0 .5-7.2A5.4 5.4 0 0 0 5.4 4.7 4.3 4.3 0 0 0 5.2 13.2z" />
-    </svg>
-  ),
-  battery: (
-    <svg viewBox="0 0 28 14" width="25" height="12" aria-hidden="true">
-      <rect x="1" y="1.5" width="22" height="11" rx="3.2" fill="none" stroke="currentColor" strokeOpacity="0.55" strokeWidth="1.2" />
-      <rect x="2.8" y="3.3" width="14" height="7.4" rx="1.6" fill="currentColor" />
-      <path d="M24.6 5.2v3.6c.9-.3 1.4-1 1.4-1.8s-.5-1.5-1.4-1.8z" fill="currentColor" fillOpacity="0.55" />
-    </svg>
-  ),
-  wifi: (
-    <svg viewBox="0 0 18 14" width="16" height="12" aria-hidden="true">
-      <path fill="currentColor" d="M9 12.8l2.1-2.5a3.3 3.3 0 0 0-4.2 0L9 12.8zM4.9 7.9l1.2 1.4a4.6 4.6 0 0 1 5.8 0l1.2-1.4a6.4 6.4 0 0 0-8.2 0zM2 4.5l1.2 1.4a8.9 8.9 0 0 1 11.6 0L16 4.5a10.8 10.8 0 0 0-14 0z" />
-    </svg>
-  ),
-  control: (
-    <svg viewBox="0 0 18 14" width="16" height="12" aria-hidden="true">
-      <rect x="1" y="1" width="16" height="5" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
-      <circle cx="5" cy="3.5" r="1.5" fill="currentColor" />
-      <rect x="1" y="8" width="16" height="5" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.3" />
-      <circle cx="13" cy="10.5" r="1.5" fill="currentColor" />
-    </svg>
-  ),
+  apple: <MacIconSvg icon={MAC_ICONS.apple} h={15} />,
+  cloud: <MacIconSvg icon={MAC_ICONS.cloud} h={13} />,
+  battery: <MacIconSvg icon={MAC_ICONS.battery} h={13} />,
+  wifi: <MacIconSvg icon={MAC_ICONS.wifi} h={13} />,
+  control: <MacIconSvg icon={MAC_ICONS.control} h={15} />,
   sidebar: (
     <svg viewBox="0 0 20 16" width="19" height="15" aria-hidden="true">
       <rect x="1.5" y="1.5" width="17" height="13" rx="3" fill="none" stroke="currentColor" strokeWidth="1.4" />
@@ -252,25 +226,30 @@ function sfxClack() {
   }
 }
 
-/** tema web di layar MacBook: terang / gelap (disimpan di browser) */
+/** tema web di layar MacBook: terang / gelap (dipakai juga oleh tampilan layar dari jauh) */
 function useScreenTheme() {
-  const [dark, setDark] = useState(() => {
-    try {
-      return localStorage.getItem('scr-theme') === 'dark'
-    } catch {
-      return false
-    }
-  })
-  const toggle = () =>
-    setDark((d) => {
-      try {
-        localStorage.setItem('scr-theme', d ? 'light' : 'dark')
-      } catch {
-        /* abaikan */
-      }
-      return !d
-    })
-  return [dark, toggle] as const
+  const dark = useScreenDark()
+  return [dark, screenTheme.toggle] as const
+}
+
+/** ikon bar menu dari path yang sama dengan tekstur layar */
+function MacIconSvg({ icon, h }: { icon: MacIcon; h: number }) {
+  return (
+    <svg viewBox={`0 0 ${icon.w} ${icon.h}`} width={(icon.w / icon.h) * h} height={h} aria-hidden="true" overflow="visible">
+      {icon.parts.map((p, i) => (
+        <g key={i} opacity={p.opacity ?? 1}>
+          {p.stroke && p.fill && p.fill !== 'none' && <path d={p.d} fill="none" stroke={p.stroke} strokeWidth={(p.sw ?? 1) * 2} strokeLinejoin="round" />}
+          <path
+            d={p.d}
+            fill={p.fill ?? 'none'}
+            fillRule={p.rule ?? 'nonzero'}
+            stroke={p.stroke && (!p.fill || p.fill === 'none') ? p.stroke : undefined}
+            strokeWidth={p.stroke && (!p.fill || p.fill === 'none') ? p.sw : undefined}
+          />
+        </g>
+      ))}
+    </svg>
+  )
 }
 
 export function ScreenSite({ onGo }: { onExit?: () => void; onGo: (k: 'ipad' | 'phone' | 'cv') => void }) {
