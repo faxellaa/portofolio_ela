@@ -161,7 +161,7 @@ export default function ProjectsPage() {
                     <dt>Files</dt><dd>{open.images?.length ?? 0} images</dd>
                   </dl>
                   <p>{open.desc.en}</p>
-                  {open.link && <a className="fd-btn" href={open.link} target="_blank" rel="noreferrer">Visit ↗</a>}
+                  {open.link && <a className="fd-btn" href={open.link} target="_blank" rel="noreferrer">Visit</a>}
                   <a className="fd-btn ghost" href={profile.contacts.find((c) => c.label === 'WhatsApp')?.url} target="_blank" rel="noreferrer">Want something like this? Order</a>
                 </aside>
               </div>

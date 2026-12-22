@@ -52,7 +52,7 @@ export function IpadScreen({ onExit }: { onExit: () => void }) {
           <h2>{open.title}</h2>
           <p className="ipd-desc">{open.desc.en}</p>
           <div className="ipd-row">
-            {open.link && <a className="ipd-btn" href={open.link} target="_blank" rel="noreferrer">Visit ↗</a>}
+            {open.link && <a className="ipd-btn" href={open.link} target="_blank" rel="noreferrer">Visit</a>}
             <button className="ipd-btn ghost" onClick={() => goFolder(open.id)}>Open in projects folder</button>
           </div>
           <div className="ipd-gallery">
@@ -90,7 +90,7 @@ export function IpadScreen({ onExit }: { onExit: () => void }) {
             ))}
           </div>
           <button className="ipd-more" onClick={() => goFolder()}>
-            See all projects <span aria-hidden="true">→</span>
+            See all projects
           </button>
         </div>
       )}

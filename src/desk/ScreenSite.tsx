@@ -416,12 +416,12 @@ export function ScreenSite({ onGo }: { onExit?: () => void; onGo: (k: 'ipad' | '
         <section className="scr-sec scr-end">
           <h2>Let&apos;s make something together.</h2>
           <div className="scr-actions">
-            <a className="desk-btn" href={HIRE_MAIL}>Hire me →</a>
+            <a className="desk-btn" href={HIRE_MAIL}>Hire me</a>
             <button className="desk-btn ghost" onClick={() => onGo('cv')}>View resume</button>
           </div>
           <p className="scr-hint">
             Quick order for editing, design or a website?{' '}
-            <button className="scr-link" onClick={() => onGo('phone')}>Chat on WhatsApp →</button>
+            <button className="scr-link" onClick={() => onGo('phone')}>Chat on WhatsApp</button>
           </p>
         </section>
       </div>

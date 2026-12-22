@@ -403,12 +403,12 @@ export default function DeskApp() {
               <p>{b.small}</p>
               {b.k && b.cta && (
                 <button className="desk-beat-cta" tabIndex={o > 0.5 ? 0 : -1} onClick={() => select(b.k!)}>
-                  {b.cta} <span aria-hidden="true">→</span>
+                  {b.cta}
                 </button>
               )}
               {b.k2 && b.cta2 && (
                 <button className="desk-beat-cta ghost2" tabIndex={o > 0.5 ? 0 : -1} onClick={() => select(b.k2!)}>
-                  {b.cta2} <span aria-hidden="true">→</span>
+                  {b.cta2}
                 </button>
               )}
             </section>

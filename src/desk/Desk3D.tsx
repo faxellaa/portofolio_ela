@@ -868,7 +868,7 @@ export function Desk3D(p: DeskProps) {
           >
             <LiveGuard>
               <a className="desk-dl3" href={profile.cvUrl} download>
-                Download CV <span aria-hidden="true">↓</span>
+                Download CV
               </a>
             </LiveGuard>
           </Html>
