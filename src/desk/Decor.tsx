@@ -857,7 +857,7 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
             ? `${pick === 'hot' ? 'Hot' : 'Iced'} matcha latte · press & hold the glass`
             : 'All gone! Hot or iced this time?'
         : hover
-          ? `${kind === 'iced' ? 'Iced' : 'Hot'} matcha latte · click to zoom in`
+          ? `${kind === 'iced' ? 'Iced' : 'Hot'} matcha latte`
           : null)
 
   return (

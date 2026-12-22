@@ -182,7 +182,9 @@ function CameraRig({ progress, pan, focus, reduced }: Pick<DeskProps, 'progress'
 }
 
 /* ------------------------------------------------------------ benda yang bisa diklik */
-const CENTERED = new Set<ObjKey>(['laptop', 'ipad', 'phone', 'cv', 'board', 'calendar', 'notebook', 'airpods', 'matcha'])
+const CENTERED = new Set<ObjKey>(['cv', 'board', 'notebook', 'matcha'])
+/** label di atas benda (tidak menumpuk di bendanya, tetap terbaca) */
+const ABOVE = new Set<ObjKey>(['laptop', 'clock', 'airpods', 'ipad', 'calendar', 'phone'])
 
 function Pickable({ k, children, hovered, setHovered, onSelect, labelAt, focus }: {
   k: ObjKey
@@ -207,6 +209,12 @@ function Pickable({ k, children, hovered, setHovered, onSelect, labelAt, focus }
     grp.children.forEach((ch) => box.expandByObject(ch))
     if (box.isEmpty()) return
     const c = box.getCenter(new THREE.Vector3())
+    if (ABOVE.has(k)) {
+      // benda berdiri: sedikit di atas puncaknya; benda rebahan (iPad): di belakang tepi jauhnya
+      const flat = box.max.y - box.min.y < 3
+      c.y = box.max.y + (flat ? 0.8 : 2.2)
+      if (flat) c.z = box.min.z - 1.5
+    }
     grp.worldToLocal(c)
     setMid3([c.x, c.y, c.z])
   }
@@ -237,7 +245,7 @@ function Pickable({ k, children, hovered, setHovered, onSelect, labelAt, focus }
       {children}
       {on && (
         <Html position={mid3 ?? labelAt} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-          <span className="desk-tip">{LABEL[k]}</span>
+          <span className={ABOVE.has(k) ? 'desk-tip above' : 'desk-tip'}>{LABEL[k]}</span>
         </Html>
       )}
     </group>

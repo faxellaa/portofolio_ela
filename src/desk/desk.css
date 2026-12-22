@@ -999,3 +999,6 @@ a.desk-btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 .desk-outro-credit { margin: 6px 0 0; font: 400 10px Manrope, sans-serif; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.45); }
 .desk-outro-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* label di atas benda: bagian bawah label menempel di titiknya, jadi tidak menutupi benda */
+.desk-tip.above { display: block; transform: translateY(-50%); }

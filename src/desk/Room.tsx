@@ -520,7 +520,8 @@ export function Room({ night }: { night: boolean }) {
       {/* dinding wallpaper bata busa 3D putih */}
       <mesh position={[DESK.w / 2, 60, -0.5]} receiveShadow>
         <planeGeometry args={[600, 300]} />
-        <meshStandardMaterial map={wall.map} bumpMap={wall.bump} bumpScale={1.4} color={night ? '#7C8CA8' : '#FFFFFF'} roughness={0.9} />
+        {/* malam: dinding diredupkan lebih gelap & timbulnya diperhalus supaya bata tidak tampak putih */}
+        <meshStandardMaterial map={wall.map} bumpMap={wall.bump} bumpScale={night ? 0.9 : 1.4} color={night ? '#4F5A72' : '#FFFFFF'} roughness={0.92} envMapIntensity={night ? 0.35 : 1} />
       </mesh>
       <mesh position={[DESK.w / 2, -75, 100]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[800, 400]} />

@@ -280,6 +280,11 @@ export function Calendar3D({ month, events, active, onPickDate, reduced }: {
           </mesh>
         ))}
       </group>
+      {/* alas karton yang rebah di meja (kalender meja model tenda): menyatukan kartu & kaki dengan meja */}
+      <mesh position={[C.cx, 0.09, C.frontZ - 4.4]} castShadow receiveShadow>
+        <boxGeometry args={[PAGE_W + 0.6, 0.18, 9.4]} />
+        <meshStandardMaterial color="#E9E4D8" roughness={0.9} />
+      </mesh>
       {/* kaki penyangga */}
       <mesh position={leg.pos} quaternion={leg.quat} castShadow receiveShadow>
         <boxGeometry args={[PAGE_W - 1, leg.len, 0.2]} />

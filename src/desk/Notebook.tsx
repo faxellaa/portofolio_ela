@@ -190,7 +190,7 @@ function EraserModel() {
       <mesh geometry={rubber} castShadow receiveShadow>
         <meshStandardMaterial color="#F4F3EF" roughness={0.92} />
       </mesh>
-      <RoundedBox args={[2.6, 1.42, 2.5]} radius={0.12} smoothness={4} position={[0.75, 0.66, 0]}>
+      <RoundedBox args={[2.6, 1.42, 2.5]} radius={0.12} smoothness={4} position={[0.75, 0.66, 0]} castShadow receiveShadow>
         <meshStandardMaterial attach="material" color="#2F6BB5" roughness={0.55} />
       </RoundedBox>
       <mesh position={[0.75, 1.375, 0]} rotation={[-Math.PI / 2, 0, 0]}>
