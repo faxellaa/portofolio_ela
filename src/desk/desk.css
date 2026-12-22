@@ -777,3 +777,18 @@ html[data-desk='night'] .desk-veil { background: radial-gradient(circle at 50% 4
 /* pemutar musik di pojok kanan atas */
 .desk-music { top: 22px; bottom: auto; }
 @media (max-width: 640px) { .desk-music { top: 16px; bottom: auto; right: 14px; } }
+
+/* HP & tablet tegak: gradasi gelap di bawah teks bab supaya tetap terbaca di atas meja yang terang */
+@media (max-aspect-ratio: 1/1) {
+  .desk-story::before {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 62vh; pointer-events: none;
+    background: linear-gradient(to top, rgba(10, 14, 28, 0.72), rgba(10, 14, 28, 0.42) 45%, rgba(10, 14, 28, 0));
+    opacity: var(--scrim, 0); transition: opacity 0.2s linear;
+  }
+  .desk-beat p { opacity: 1; }
+  .desk-dock.cal { bottom: 6vh; }
+  .desk-dock.cal::before {
+    content: ''; position: absolute; left: 50%; width: 100vw; bottom: -6vh; height: 30vh; transform: translateX(-50%); z-index: -1; pointer-events: none;
+    background: linear-gradient(to top, rgba(10, 14, 28, 0.6), rgba(10, 14, 28, 0));
+  }
+}

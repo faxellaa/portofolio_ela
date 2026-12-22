@@ -307,7 +307,11 @@ export default function DeskApp() {
       </div>
 
       {/* teks cerita */}
-      <div className="desk-story" aria-hidden={focus ? true : undefined}>
+      <div
+        className="desk-story"
+        aria-hidden={focus ? true : undefined}
+        style={{ ['--scrim' as string]: String(Math.max(0, ...BEATS.slice(1).map((_, j) => beatOpacity((j + 1) * STEP)))) }}
+      >
         {BEATS.map((b, i) => {
           const o = beatOpacity(i * STEP)
           // pembuka: tanpa teks besar biar meja kelihatan utuh, cuma ajakan scroll kecil di bawah

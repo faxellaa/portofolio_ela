@@ -114,7 +114,9 @@ function CameraRig({ progress, pan, focus, reduced }: Pick<DeskProps, 'progress'
     const k = fitDistance(aspect)
     if (!cache.current || Math.abs(cache.current.k - k) > 0.001) cache.current = { k, c: curves(k) }
     const c = cache.current.c
-    const f = focus ? FOCUS[focus] : undefined
+    // HP tegak: CV di-zoom sampai lebar kertasnya pas layar supaya tulisannya terbaca
+    const base = focus ? FOCUS[focus] : undefined
+    const f = base && focus === 'cv' && isPortrait(aspect) ? { ...base, w: 21.5, h: 29.5 } : base
     if (f) {
       const halfV = deg(FOV / 2)
       const halfH = Math.atan(Math.tan(halfV) * aspect)
@@ -550,7 +552,7 @@ function NightLights({ night, lite, lampTarget, sunTarget, blinds, head }: {
         position={[-70, 120, 110]}
         intensity={1.9}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={lite ? [1024, 1024] : [2048, 2048]}
         shadow-camera-left={-110}
         shadow-camera-right={110}
         shadow-camera-top={110}
@@ -574,7 +576,7 @@ function NightLights({ night, lite, lampTarget, sunTarget, blinds, head }: {
         decay={1.4}
         intensity={0}
         color="#FFC774"
-        castShadow
+        castShadow={!lite}
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0005}
       />
@@ -591,6 +593,7 @@ export function Desk3D(p: DeskProps) {
   const phoneTex = usePhoneScreen()
   const blinds = useBlinds()
   const pick = { hovered: p.hovered, setHovered: p.setHovered, onSelect: p.onSelect, focus }
+  const portrait = useThree((st) => isPortrait(st.size.width / st.size.height))
 
   const lampTarget = useMemo(() => {
     const o = new THREE.Object3D()
@@ -656,7 +659,11 @@ export function Desk3D(p: DeskProps) {
         <CvEnvelope open={focus === 'cv'} reduced={reduced} />
         {/* tulisan unduh kecil, menempel di samping kanan atas amplop */}
         {focus === 'cv' && (
-          <Html position={[OBJ.cv.x[1] + 1.2, 0.4, OBJ.cv.z[0] + 1.5]} zIndexRange={[20, 0]}>
+          <Html
+            position={portrait ? [mid(OBJ.cv.x), 0.4, OBJ.cv.z[1] + 1.5] : [OBJ.cv.x[1] + 1.2, 0.4, OBJ.cv.z[0] + 1.5]}
+            center={portrait}
+            zIndexRange={[20, 0]}
+          >
             <LiveGuard>
               <a className="desk-dl3" href={profile.cvUrl} download>
                 Download CV <span aria-hidden="true">↓</span>
