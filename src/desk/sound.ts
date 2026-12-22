@@ -12,10 +12,19 @@ function makeContext() {
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
   if (!AC) return null
   try {
-    ctx = new AC()
+    ctx = new AC({ latencyHint: 'interactive' })
   } catch {
     ctx = null
     return null
+  }
+  dbg.created++
+  const c0 = ctx
+  // kalau browser membekukan suara saat halaman sedang dilihat, langsung coba bangunkan
+  c0.onstatechange = () => {
+    dbg.log(`state → ${c0.state}`)
+    if (c0 === ctx && c0.state !== 'running' && c0.state !== 'closed' && document.visibilityState === 'visible') {
+      void c0.resume().catch(() => {})
+    }
   }
   // SATU konteks untuk efek suara & musik, lewat satu limiter di ujung:
   // keras-pelannya konsisten, tidak ada dua mesin yang "berebut" speaker.
@@ -40,7 +49,40 @@ function makeContext() {
   musicBus = ctx.createGain()
   musicBus.gain.value = 1
   musicBus.connect(limiter)
+  // "penjaga" super pelan (±-100 dB, tak terdengar) yang terus mengalir ke speaker.
+  // AirPods/speaker Bluetooth & macOS mematikan jalur audio saat hening, lalu butuh
+  // ±0,3–1 detik untuk bangun lagi: itu yang bikin suara klik telat / kepotong.
+  try {
+    const len = ctx.sampleRate
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+    const d = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 1e-5
+    const keep = ctx.createBufferSource()
+    keep.buffer = buf
+    keep.loop = true
+    keep.connect(ctx.destination)
+    keep.start()
+  } catch {
+    /* abaikan */
+  }
   return ctx
+}
+
+/** Catatan kecil untuk mencari penyebab suara hilang (tampil dengan ?debug-audio). */
+export const dbg = {
+  created: 0,
+  rebuilds: 0,
+  lines: [] as string[],
+  log(t: string) {
+    const ts = new Date().toLocaleTimeString('en-GB')
+    this.lines.unshift(`${ts} ${t}`)
+    this.lines.length = Math.min(this.lines.length, 8)
+  },
+}
+export function audioState() {
+  if (!ctx) return { state: gestured ? 'none' : 'waiting for first click', time: 0, rate: 0, base: 0, out: 0 }
+  const c = ctx as AudioContext & { outputLatency?: number }
+  return { state: c.state as string, time: c.currentTime, rate: c.sampleRate, base: c.baseLatency ?? 0, out: c.outputLatency ?? 0 }
 }
 
 /**
@@ -339,6 +381,8 @@ export function unlockAudio() {
   const broken = st === 'closed' || ((st === 'interrupted' || stuck) && now - lastRebuild > 3000)
   if (ctx && broken) {
     lastRebuild = now
+    dbg.rebuilds++
+    dbg.log(`rebuild (was ${st})`)
     if (st !== 'closed') void ctx.close().catch(() => {})
     ctx = null
     master = null
@@ -390,6 +434,7 @@ export function replayIntro() {
 
 /** Saat tab kembali terlihat, coba bangunkan suara (Chrome mengizinkan; Safari menunggu klik). */
 export function wakeOnVisible() {
+  dbg.log(`page ${document.visibilityState}${ctx ? ', audio ' + ctx.state : ''}`)
   if (document.visibilityState !== 'visible' || !ctx) return
   // tandai: kalau klik berikutnya masih belum "running", konteks diganti tanpa menunggu lama
   if (ctx.state !== 'running') pendingAt = performance.now() - 1200

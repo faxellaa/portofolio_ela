@@ -19,10 +19,12 @@ import { PhoneChat } from './PhoneChat'
 import { AirPods } from './AirPods'
 import { CvEnvelope } from './CvEnvelope'
 import { Cactus, Lamp, LedClock, MatchaGlass } from './Decor'
-import { NotebookSet } from './Notebook'
+import { NotebookSet, PencilHolder } from './Notebook'
 import { Board } from './Board'
 import { Calendar3D } from './Calendar3D'
 import { Room, WallPlates } from './Room'
+import { EDIT, ZERO, layout, movOf, useLayout, type MovKey } from './layout'
+import { EditController, EditGuides, Movable } from './Movable'
 
 const NAVY = '#1B2A4A'
 const deg = THREE.MathUtils.degToRad
@@ -72,14 +74,18 @@ export const STORY: Pose[] = [
   POSE_FRONT, // pembuka
   { pos: [58, 30, 64], target: [70, 20, 24] }, // MacBook · tentang aku
   { pos: [40, 27, 58], target: [33, 20, 2] }, // papan + lampu hias + jam
-  { pos: [39.8, 30, 74], target: [46.8, 0, 50] }, // iPad · proyek
-  { pos: [27.5, 34, 79], target: [22.5, 0, 43] }, // amplop CV
   { pos: [30, 20, 46], target: [40, 3, 16] }, // AirPods · musik (dekat jam)
+  { pos: [27.5, 34, 79], target: [22.5, 0, 43] }, // amplop CV
+  { pos: [39.8, 30, 74], target: [46.8, 0, 50] }, // iPad · proyek
   { pos: [104, 32, 82], target: [101, 0, 54] }, // buku catatan
   { pos: [108, 20, 60], target: [102, 11, 31] }, // iPhone · order
   { pos: [136, 38, 80], target: [120, 15, 22] }, // kalender + lampu
   POSE_TOP, // tampak atas
 ]
+/** Benda tiap bab (supaya kamera ikut kalau bendanya kamu geser di mode edit). */
+const STORY_KEYS: (MovKey | null)[] = [null, 'laptop', 'board', 'airpods', 'cv', 'ipad', 'notebook', 'phone', 'calendar', null]
+/** Sudut kamera mode edit: seluruh meja kelihatan dari depan-atas. */
+const EDIT_POSE: Pose = { pos: [70, 96, 118], target: [70, 2, 30] }
 
 function CameraRig({ progress, pan, focus, reduced }: Pick<DeskProps, 'progress' | 'pan' | 'focus' | 'reduced'>) {
   const { camera, size: view } = useThree()
@@ -90,7 +96,11 @@ function CameraRig({ progress, pan, focus, reduced }: Pick<DeskProps, 'progress'
   const shift = useRef(0)
   const curves = useMemo(() => {
     const mk = (k: number) => {
-      const poses = STORY.map((p, i) => scaled(p, i === 0 ? k : i === STORY.length - 1 ? Math.max(1, k * 0.92) : Math.max(1, Math.pow(k, 0.6))))
+      const poses = STORY.map((p, i) => {
+        const sp = scaled(p, i === 0 ? k : i === STORY.length - 1 ? Math.max(1, k * 0.92) : Math.max(1, Math.pow(k, 0.6)))
+        const o = STORY_KEYS[i] ? layout.get(STORY_KEYS[i]!) : ZERO
+        return { pos: [sp.pos[0] + o.x, sp.pos[1] + o.y, sp.pos[2] + o.z] as V3, target: [sp.target[0] + o.x, sp.target[1] + o.y, sp.target[2] + o.z] as V3 }
+      })
       return {
         pos: new THREE.CatmullRomCurve3(poses.map((p) => new THREE.Vector3(...p.pos)), false, 'centripetal'),
         target: new THREE.CatmullRomCurve3(poses.map((p) => new THREE.Vector3(...p.target)), false, 'centripetal'),
@@ -98,7 +108,7 @@ function CameraRig({ progress, pan, focus, reduced }: Pick<DeskProps, 'progress'
     }
     return mk
   }, [])
-  const cache = useRef<{ k: number; c: ReturnType<typeof curves> } | null>(null)
+  const cache = useRef<{ k: number; v: number; c: ReturnType<typeof curves> } | null>(null)
   // "Back to the start": putar ulang pembukaan (kamera langsung ke awal, tidak melewati semua bab)
   useEffect(() => {
     const replay = () => {
@@ -109,20 +119,30 @@ function CameraRig({ progress, pan, focus, reduced }: Pick<DeskProps, 'progress'
   }, [])
   useFrame((_, dt) => {
     const first = intro.current === 0
-    if (first) intro.current = performance.now()
+    if (first) {
+      intro.current = performance.now()
+      dispatchEvent(new Event('desk:intro-start'))
+    }
     const aspect = view.width / view.height
     const k = fitDistance(aspect)
-    if (!cache.current || Math.abs(cache.current.k - k) > 0.001) cache.current = { k, c: curves(k) }
+    const lv = layout.version()
+    if (!cache.current || Math.abs(cache.current.k - k) > 0.001 || cache.current.v !== lv) cache.current = { k, v: lv, c: curves(k) }
     const c = cache.current.c
     // HP tegak: CV di-zoom sampai lebar kertasnya pas layar supaya tulisannya terbaca
-    const base = focus ? FOCUS[focus] : undefined
+    const base = focus && !EDIT ? FOCUS[focus] : undefined
     const f = base && focus === 'cv' && isPortrait(aspect) ? { ...base, w: 21.5, h: 29.5 } : base
-    if (f) {
+    if (EDIT) {
+      const e = scaled(EDIT_POSE, Math.max(1, k * 0.95))
+      want.pos.set(...e.pos)
+      want.target.set(...e.target)
+    } else if (f) {
       const halfV = deg(FOV / 2)
       const halfH = Math.atan(Math.tan(halfV) * aspect)
       const d = Math.max(f.h / 2 / Math.tan(halfV), f.w / 2 / Math.tan(halfH))
       const dir = new THREE.Vector3(...f.dir).normalize()
-      want.target.set(...f.target)
+      const fo = layout.get(movOf(focus) ?? 'laptop')
+      const mo = movOf(focus) ? fo : ZERO
+      want.target.set(f.target[0] + mo.x, f.target[1] + mo.y, f.target[2] + mo.z)
       want.pos.copy(want.target).addScaledVector(dir, d)
     } else {
       const p = Math.min(1, Math.max(0, progress.current))
@@ -133,7 +153,7 @@ function CameraRig({ progress, pan, focus, reduced }: Pick<DeskProps, 'progress'
       c.target.getPoint(u, want.target)
       // pembukaan: kamera mendekat pelan saat halaman pertama dibuka
       const t0 = Math.min(1, (performance.now() - intro.current) / 3200)
-      if (!reduced && t0 < 1) want.pos.lerp(new THREE.Vector3(want.pos.x, want.pos.y + 14, want.pos.z + 36), 1 - smooth(t0))
+      if (!reduced && !EDIT && t0 < 1) want.pos.lerp(new THREE.Vector3(want.pos.x, want.pos.y + 14, want.pos.z + 36), 1 - smooth(t0))
       const px = isPortrait(aspect) ? pan.current * Math.max(0, (p - 0.8) / 0.2) : 0
       want.pos.x += px
       want.target.x += px
@@ -227,37 +247,68 @@ function useMacScreen() {
     const t = canvasTexture(1216, 791, (g, w, h) => {
       g.fillStyle = '#FFFDF7'
       g.fillRect(0, 0, w, h)
-      // bar menu macOS + jendela Safari
-      g.fillStyle = 'rgba(236,236,240,1)'
-      g.fillRect(0, 0, w, 30)
-      g.fillStyle = '#222'
-      g.font = '600 17px -apple-system, Manrope, sans-serif'
-      g.fillText('Safari   File   Edit   View   History', 22, 21)
+      // bar menu macOS (gelap di atas wallpaper) + toolbar Safari gelap, sama dengan layar saat di-zoom
+      const wp = g.createLinearGradient(0, 0, w, 30)
+      wp.addColorStop(0, '#6E5A4A')
+      wp.addColorStop(0.38, '#8C7663')
+      wp.addColorStop(0.62, '#5F5046')
+      wp.addColorStop(1, '#7D6A5B')
+      g.fillStyle = wp
+      g.fillRect(0, 0, w, 31)
+      g.fillStyle = '#fff'
+      g.save()
+      g.translate(18, 6)
+      g.scale(1.15, 1.15)
+      g.fill(new Path2D('M11.2 8.5c0-1.5 1.2-2.2 1.3-2.3-.7-1-1.8-1.2-2.2-1.2-.9-.1-1.8.6-2.3.6s-1.2-.5-2-.5C4.9 5.1 3.9 5.7 3.4 6.7c-1.1 1.9-.3 4.7.8 6.2.5.7 1.1 1.6 1.9 1.5.8 0 1-.5 2-.5s1.2.5 2 .5c.8 0 1.3-.8 1.8-1.5.6-.8.8-1.6.8-1.6s-1.5-.6-1.5-2.3zM9.8 4c.4-.5.7-1.2.6-1.9-.6 0-1.3.4-1.8.9-.4.4-.7 1.1-.6 1.8.7.1 1.3-.3 1.8-.8z'))
+      g.restore()
+      g.font = '700 14px -apple-system, Manrope, sans-serif'
+      g.fillText('Safari', 48, 21)
+      g.font = '500 14px -apple-system, Manrope, sans-serif'
+      let mx = 108
+      for (const m of ['File', 'Edit', 'View', 'History', 'Bookmarks', 'Window', 'Help']) {
+        g.fillText(m, mx, 21)
+        mx += g.measureText(m).width + 20
+      }
       g.textAlign = 'right'
-      g.fillText(new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace('.', ':'), w - 22, 21)
+      const p = Object.fromEntries(
+        new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' })
+          .formatToParts(new Date())
+          .map((x) => [x.type, x.value]),
+      )
+      g.fillText(`${p.weekday} ${p.day} ${p.month} ${p.hour}.${p.minute}`, w - 18, 21)
+      g.fillText('24°C', w - 250, 21)
       g.textAlign = 'left'
-      g.fillStyle = '#F3F2F4'
-      g.fillRect(0, 30, w, 48)
-      g.fillStyle = '#DAD9DD'
-      g.fillRect(0, 77, w, 1)
+      // toolbar Safari
+      g.fillStyle = '#2B2A2E'
+      roundRect(g, 0, 32, w, 54, 11)
+      g.fill()
+      g.fillRect(0, 60, w, 26)
       ;['#FF5F57', '#FEBC2E', '#28C840'].forEach((c, i) => {
         g.fillStyle = c
         g.beginPath()
-        g.arc(28 + i * 22, 54, 7, 0, Math.PI * 2)
+        g.arc(26 + i * 21, 59, 6.5, 0, Math.PI * 2)
         g.fill()
       })
-      roundRect(g, w / 2 - 210, 40, 420, 28, 8)
-      g.fillStyle = '#E4E3E8'
+      g.fillStyle = '#38373B'
+      roundRect(g, 104, 43, 66, 32, 16)
       g.fill()
-      g.fillStyle = '#333'
+      roundRect(g, 182, 43, 76, 32, 16)
+      g.fill()
+      roundRect(g, w - 128, 43, 112, 32, 16)
+      g.fill()
+      roundRect(g, w / 2 - 280, 43, 560, 32, 16)
+      g.fill()
+      g.fillStyle = '#EDEDF0'
       g.font = '500 15px -apple-system, Manrope, sans-serif'
       g.textAlign = 'center'
-      g.fillText('ela.studio', w / 2, 59)
+      g.fillText('portofolioela.vercel.app', w / 2, 64)
       g.textAlign = 'left'
+      g.fillStyle = '#FFFDF7'
+      g.fillRect(0, 86, w, h - 86)
       g.translate(0, 50)
       g.fillStyle = NAVY
       g.font = '700 25px Manrope, sans-serif'
-      g.fillText('ela.studio', 44, 78)
+      g.fillText('my portfolio', 44, 78)
       g.font = '500 21px Manrope, sans-serif'
       g.textAlign = 'right'
       g.fillText('About · Skills · Experience · Projects · Resume', w - 44, 78)
@@ -547,7 +598,8 @@ function NightLights({ night, lite, lampTarget, sunTarget, blinds, head }: {
     dirD: new THREE.Color('#FFF0DB'), dirN: new THREE.Color('#9DB2E0'),
   }), [])
   const S = OBJ.shelf
-  const mid = (S.x[0] + S.x[1]) / 2
+  const so = useLayout().shelf ?? ZERO
+  const mid = (S.x[0] + S.x[1]) / 2 + so.x
   useFrame((_, dt) => {
     const goal = night ? 1 : 0
     const m0 = mix.current
@@ -602,7 +654,7 @@ function NightLights({ night, lite, lampTarget, sunTarget, blinds, head }: {
         shadow-bias={-0.0005}
       />
       <pointLight ref={glow} position={[head[0], head[1] - 1, head[2]]} intensity={0} distance={70} decay={1.6} color="#FFB45E" />
-      <pointLight ref={shelf} position={[mid, S.y - 3, 7]} intensity={0} distance={70} decay={1.6} color="#FFCF8F" />
+      <pointLight ref={shelf} position={[mid, S.y - 3 + so.y, 7]} intensity={0} distance={70} decay={1.6} color="#FFCF8F" />
     </>
   )
 }
@@ -616,17 +668,23 @@ export function Desk3D(p: DeskProps) {
   const pick = { hovered: p.hovered, setHovered: p.setHovered, onSelect: p.onSelect, focus }
   const portrait = useThree((st) => isPortrait(st.size.width / st.size.height))
 
-  const lampTarget = useMemo(() => {
-    const o = new THREE.Object3D()
-    o.position.set(104, 0, 34)
-    return o
-  }, [])
+  // lampu meja ikut pindah kalau digeser di mode edit (diputar di sekitar kakinya)
+  const lampOff = useLayout().lamp ?? ZERO
+  const moveLamp = (x: number, y: number, z: number): V3 => {
+    const [bx, bz] = OBJ.lamp.base
+    const a = THREE.MathUtils.degToRad(lampOff.r)
+    const dx = x - bx
+    const dz = z - bz
+    return [bx + dx * Math.cos(a) + dz * Math.sin(a) + lampOff.x, y + lampOff.y, bz - dx * Math.sin(a) + dz * Math.cos(a) + lampOff.z]
+  }
+  const lampTarget = useMemo(() => new THREE.Object3D(), [])
+  lampTarget.position.set(...moveLamp(104, 0, 34))
   const sunTarget = useMemo(() => {
     const o = new THREE.Object3D()
     o.position.set(60, 10, 10)
     return o
   }, [])
-  const head = OBJ.lamp.head
+  const head = moveLamp(...OBJ.lamp.head)
   // bloom & vignette dipudarkan lewat ref (ganti prop = efek dibuat ulang = shader compile ulang = lag)
   const bloomRef = useRef<BloomEffect | null>(null)
   const vigRef = useRef<VignetteEffect | null>(null)
@@ -652,30 +710,45 @@ export function Desk3D(p: DeskProps) {
       <NightLights night={night} lite={!!p.lite} lampTarget={lampTarget} sunTarget={sunTarget} blinds={blinds} head={head} />
 
       <Room night={night} />
-      <WallPlates night={night} onToggle={() => p.onSelect('lamp')} />
+      {EDIT && <EditController />}
+      {EDIT && <EditGuides />}
+      <Movable k="plates">
+        <WallPlates night={night} onToggle={() => p.onSelect('lamp')} />
+      </Movable>
 
       {/* papan kesan & pesan */}
+      <Movable k="board">
       <Pickable k="board" {...pick} labelAt={[mid(OBJ.board.x), OBJ.board.y[1] + 3, 3]}>
         <Board active={focus === 'board'} night={night} />
       </Pickable>
+      </Movable>
 
       {/* MacBook Air M2 di atas stand */}
+      <Movable k="laptop">
       <Pickable k="laptop" {...pick} labelAt={[70, 38, 22]}>
         <LaptopOnStand screen={macTex} live={p.live === 'laptop' ? <ScreenSite onExit={p.onExit} onGo={p.onGo} /> : undefined} />
       </Pickable>
+      </Movable>
 
 
       {/* gelas matcha latte hangat */}
+      <Movable k="matcha">
       <MatchaGlass reduced={reduced} focused={focus === 'matcha'} onFocus={() => p.onSelect('matcha')} />
+      </Movable>
 
+      <Movable k="ipad">
       <Pickable k="ipad" {...pick} labelAt={[OBJ.ipad.cx, 3, OBJ.ipad.cz]}>
         <Ipad screen={ipadTex} live={p.live === 'ipad' ? <IpadScreen onExit={p.onExit} /> : undefined} />
       </Pickable>
+      </Movable>
 
+      <Movable k="airpods">
       <Pickable k="airpods" {...pick} labelAt={[41, 10.5, 16]}>
         <AirPods open={p.musicOn || focus === 'airpods'} reduced={reduced} />
       </Pickable>
+      </Movable>
 
+      <Movable k="cv">
       <Pickable k="cv" {...pick} labelAt={[21.5, 3, 43]}>
         <CvEnvelope open={focus === 'cv'} reduced={reduced} />
         {/* tulisan unduh kecil, menempel di samping kanan atas amplop */}
@@ -693,13 +766,23 @@ export function Desk3D(p: DeskProps) {
           </Html>
         )}
       </Pickable>
+      </Movable>
 
+      <Movable k="phone">
       <Pickable k="phone" {...pick} labelAt={[OBJ.phone.cx, 22.5, 31]}>
         <PhoneOnStand screen={phoneTex} live={p.live === 'phone' ? <PhoneChat onExit={p.onExit} /> : undefined} />
       </Pickable>
+      </Movable>
 
+      <Movable k="notebook">
       <NotebookSet tool={p.tool} active={focus === 'notebook' || isTool(focus)} clearAt={p.clearInk} onSelect={p.onSelect} />
+      </Movable>
 
+      <Movable k="holder">
+        <PencilHolder />
+      </Movable>
+
+      <Movable k="cactus">
       <group
         onClick={(e: ThreeEvent<MouseEvent>) => {
           e.stopPropagation()
@@ -710,20 +793,27 @@ export function Desk3D(p: DeskProps) {
       >
         <Cactus shakeAt={shake.cactus} />
       </group>
+      </Movable>
 
+      <Movable k="lamp">
       <Pickable k="lamp" {...pick} labelAt={[head[0], head[1] + 6, head[2]]}>
         <Lamp night={night} pullAt={shake.lamp} />
       </Pickable>
+      </Movable>
 
+      <Movable k="clock">
       <Pickable k="clock" {...pick} labelAt={[24.5, 10, 7]}>
         <ShakeX at={shake.clock}>
           <LedClock />
         </ShakeX>
       </Pickable>
+      </Movable>
 
+      <Movable k="calendar">
       <Pickable k="calendar" {...pick} labelAt={[OBJ.calendar.cx, 16.5, 28]}>
         <Calendar3D month={p.calMonth} events={p.events} active={focus === 'calendar'} onPickDate={p.onPickDate} reduced={reduced} />
       </Pickable>
+      </Movable>
 
       {ready && (
         <EffectComposer multisampling={p.lite ? 0 : 4} enableNormalPass={false}>

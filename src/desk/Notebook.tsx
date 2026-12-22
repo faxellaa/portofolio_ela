@@ -3,6 +3,7 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Html, RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { LABEL, OBJ, type ObjKey, type ToolKey } from './scene'
+import { EDIT } from './layout'
 import { loadInk, saveInk } from './store'
 import { sfx } from './sound'
 import { paperTexture, slab } from './geo'
@@ -279,6 +280,7 @@ function DecoStick({ dx, dz, rx, rz, kick, onTap, children }: { dx: number; dz: 
       ref={g}
       position={[dx, 0.5, dz]}
       onPointerDown={(e) => {
+        if (EDIT) return // mode edit: klik isi tempat pensil = pilih tempat pensilnya
         e.stopPropagation()
         const s = st.current
         s.vz += (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 2)
@@ -332,6 +334,49 @@ function Tip({ text, at }: { text: string; at: [number, number, number] }) {
 }
 
 /* ---------------------------------------------------------------- buku + alat */
+/** Tempat pensil besi jaring: berdiri sendiri (bisa dipindah terpisah dari buku catatan). */
+export function PencilHolder() {
+  const wire = useMemo(() => meshAlpha(), [])
+  // ketukan: wadah tetap diam, isinya yang bergoyang
+  const [kick, setKick] = useState(0)
+  const nudge = () => {
+    setKick((k) => k + 1)
+    sfx.clack()
+  }
+  return (
+    <>
+      {/* tempat pensil besi jaring hitam: diketuk = isinya bergoyang */}
+      <group position={[H.cx, 0, H.cz]} onPointerDown={(e) => {
+        if (EDIT) return // mode edit: biarkan Movable yang menangkap (untuk diseret)
+        e.stopPropagation()
+        nudge()
+      }}>
+        <mesh position={[0, H.h / 2, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[H.r, H.r, H.h, 64, 1, true]} />
+          <meshStandardMaterial color="#1A1B1E" metalness={0.6} roughness={0.42} alphaMap={wire} alphaTest={0.5} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh position={[0, H.h, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <torusGeometry args={[H.r, 0.17, 12, 64]} />
+          <meshStandardMaterial color="#161719" metalness={0.65} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[H.r + 0.08, H.r + 0.08, 0.7, 64, 1, true]} />
+          <meshStandardMaterial color="#161719" metalness={0.65} roughness={0.35} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh position={[0, 0.06, 0]} receiveShadow>
+          <cylinderGeometry args={[H.r, H.r, 0.12, 64]} />
+          <meshStandardMaterial color="#1A1B1E" metalness={0.5} roughness={0.5} />
+        </mesh>
+        {/* isinya: klik = goyang, seret = pindah ke mana saja di meja */}
+        <DecoStick dx={-1.3} dz={-0.5} rx={-0.12} rz={0.18} kick={kick} onTap={nudge}><ColorPencil color="#D9534F" /></DecoStick>
+        <DecoStick dx={1.2} dz={-0.6} rx={-0.08} rz={-0.16} kick={kick} onTap={nudge}><ColorPencil color="#3A78C9" /></DecoStick>
+        <DecoStick dx={0.2} dz={1.3} rx={0.18} rz={0.05} kick={kick} onTap={nudge}><Ruler /></DecoStick>
+        <DecoStick dx={-0.4} dz={0.4} rx={0.05} rz={-0.05} kick={kick} onTap={nudge}><Brush /></DecoStick>
+      </group>
+    </>
+  )
+}
+
 export function NotebookSet({ tool, active, clearAt, onSelect }: { tool: ToolKey | null; active: boolean; clearAt: number; onSelect: (k: ObjKey) => void }) {
   const [hover, setHover] = useState<ObjKey | null>(null)
   const { camera, pointer, raycaster } = useThree()
@@ -356,13 +401,6 @@ export function NotebookSet({ tool, active, clearAt, onSelect }: { tool: ToolKey
       }).tex
     return { x: mk(512), z: mk(512) }
   }, [])
-  const wire = useMemo(() => meshAlpha(), [])
-  // ketukan: wadah tetap diam, isinya yang bergoyang
-  const [kick, setKick] = useState(0)
-  const nudge = () => {
-    setKick((k) => k + 1)
-    sfx.clack()
-  }
 
   // halaman = kertas bergaris + lapisan coretan
   const page = useMemo(() => {
@@ -649,33 +687,6 @@ export function NotebookSet({ tool, active, clearAt, onSelect }: { tool: ToolKey
         ))}
       </group>
 
-      {/* tempat pensil besi jaring hitam: diketuk = isinya bergoyang */}
-      <group position={[H.cx, 0, H.cz]} onPointerDown={(e) => {
-        e.stopPropagation()
-        nudge()
-      }}>
-        <mesh position={[0, H.h / 2, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[H.r, H.r, H.h, 64, 1, true]} />
-          <meshStandardMaterial color="#1A1B1E" metalness={0.6} roughness={0.42} alphaMap={wire} alphaTest={0.5} side={THREE.DoubleSide} />
-        </mesh>
-        <mesh position={[0, H.h, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-          <torusGeometry args={[H.r, 0.17, 12, 64]} />
-          <meshStandardMaterial color="#161719" metalness={0.65} roughness={0.35} />
-        </mesh>
-        <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[H.r + 0.08, H.r + 0.08, 0.7, 64, 1, true]} />
-          <meshStandardMaterial color="#161719" metalness={0.65} roughness={0.35} side={THREE.DoubleSide} />
-        </mesh>
-        <mesh position={[0, 0.06, 0]} receiveShadow>
-          <cylinderGeometry args={[H.r, H.r, 0.12, 64]} />
-          <meshStandardMaterial color="#1A1B1E" metalness={0.5} roughness={0.5} />
-        </mesh>
-        {/* isinya: klik = goyang, seret = pindah ke mana saja di meja */}
-        <DecoStick dx={-1.3} dz={-0.5} rx={-0.12} rz={0.18} kick={kick} onTap={nudge}><ColorPencil color="#D9534F" /></DecoStick>
-        <DecoStick dx={1.2} dz={-0.6} rx={-0.08} rz={-0.16} kick={kick} onTap={nudge}><ColorPencil color="#3A78C9" /></DecoStick>
-        <DecoStick dx={0.2} dz={1.3} rx={0.18} rz={0.05} kick={kick} onTap={nudge}><Ruler /></DecoStick>
-        <DecoStick dx={-0.4} dz={0.4} rx={0.05} rz={-0.05} kick={kick} onTap={nudge}><Brush /></DecoStick>
-      </group>
 
       {/* pensil, pulpen, stabilo rebahan di samping buku: klik buat ambil */}
       {(Object.keys(OBJ.tools) as (keyof typeof OBJ.tools)[]).map((k) => {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import { Html } from '@react-three/drei'
+import { Html, RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { OBJ, mid, size } from './scene'
 import { canvasTexture } from './textures'
@@ -332,36 +332,58 @@ export function Cactus({ shakeAt }: { shakeAt: number }) {
   )
 }
 
-/** Tekstur asap lembut untuk uap minuman. */
+/** Tekstur asap lembut untuk uap minuman: banyak gumpalan tipis bergradasi halus, tanpa tepi keras. */
 function useSteamTexture() {
   return useMemo(
     () =>
-      canvasTexture(128, 256, (g, w, h) => {
+      canvasTexture(256, 512, (g, w, h) => {
         g.clearRect(0, 0, w, h)
-        for (let i = 0; i < 40; i++) {
-          const y = h - (i / 40) * h
-          const x = w / 2 + Math.sin(i * 0.5) * 14
-          const r = 16 + Math.sin(i * 0.9) * 6 + i * 0.4
+        const N = 150
+        for (let i = 0; i < N; i++) {
+          const f = i / N
+          const y = h * 0.92 - f * h * 0.8
+          const x = w / 2 + Math.sin(f * 7.5) * w * 0.12 + Math.sin(f * 19 + 1) * w * 0.03
+          const r = w * (0.1 + f * 0.2)
+          // makin ke atas makin tipis
+          const a = 0.06 * (1 - f * 0.55)
           const grad = g.createRadialGradient(x, y, 0, x, y, r)
-          grad.addColorStop(0, 'rgba(250,250,250,0.16)')
+          grad.addColorStop(0, `rgba(255,255,255,${a})`)
+          grad.addColorStop(0.45, `rgba(255,255,255,${a * 0.45})`)
           grad.addColorStop(1, 'rgba(255,255,255,0)')
           g.fillStyle = grad
-          g.beginPath()
-          g.arc(x, y, r, 0, Math.PI * 2)
-          g.fill()
+          g.fillRect(x - r, y - r, r * 2, r * 2)
         }
       }).tex,
     [],
   )
 }
 
-type Step = 'water' | 'matcha' | 'milk' | 'stir'
-const STEPS: { k: Step; label: string; to: number; color: string }[] = [
-  { k: 'water', label: 'Pour hot water from the thermos', to: 0.38, color: '#D7E4E2' },
-  { k: 'matcha', label: 'Pour in the matcha', to: 0.62, color: '#5E8F2E' },
-  { k: 'milk', label: 'Add fresh milk', to: 1, color: '#A9C27A' },
-  { k: 'stir', label: 'Stir it gently', to: 1, color: '#9DBB63' },
-]
+type Step = 'water' | 'ice' | 'matcha' | 'milk' | 'stir'
+type Kind = 'hot' | 'iced'
+const RECIPE: Record<Kind, { k: Step; label: string; to: number; color: string }[]> = {
+  hot: [
+    { k: 'water', label: 'Pour hot water from the thermos', to: 0.38, color: '#D7E4E2' },
+    { k: 'matcha', label: 'Pour in the matcha', to: 0.62, color: '#5E8F2E' },
+    { k: 'milk', label: 'Add fresh milk', to: 1, color: '#A9C27A' },
+    { k: 'stir', label: 'Stir it gently', to: 1, color: '#9DBB63' },
+  ],
+  iced: [
+    { k: 'ice', label: 'Drop in the ice cubes', to: 0, color: '#5E8F2E' },
+    { k: 'matcha', label: 'Pour in the matcha', to: 0.42, color: '#5E8F2E' },
+    { k: 'milk', label: 'Add cold milk', to: 1, color: '#9FBE6B' },
+    { k: 'stir', label: 'Stir it gently', to: 1, color: '#93B65E' },
+  ],
+}
+/** posisi es batu di dasar gelas (x, z, tumpukan ke-berapa, putaran) */
+const ICE = [
+  [-0.75, -0.45, 0, 0.3],
+  [0.8, -0.35, 0, 1.1],
+  [0.05, 0.85, 0, 2.2],
+  [-0.35, 0.1, 1, 0.8],
+  [0.55, 0.45, 1, 1.9],
+  [-0.15, -0.6, 2, 2.6],
+] as const
+const ICE_S = 1.45
 const STEP_SEC = 1.9
 
 const CARAFE_BLACK = { color: '#1B1C1F', metalness: 0.55, roughness: 0.42 }
@@ -516,7 +538,7 @@ function MilkCarton() {
 }
 
 /** Titik cerat (lokal, x ke kiri negatif) dan seberapa miring saat menuang. */
-const POUR: Record<Exclude<Step, 'stir'>, { spout: [number, number]; tilt: number; scale: number }> = {
+const POUR: Record<Exclude<Step, 'stir' | 'ice'>, { spout: [number, number]; tilt: number; scale: number }> = {
   water: { spout: [-3.4, 10.7], tilt: 1.2, scale: 0.66 },
   matcha: { spout: [-2.1, 4.3], tilt: 1.65, scale: 1 },
   milk: { spout: [-1.25, 9.7], tilt: 1.85, scale: 1 },
@@ -545,6 +567,14 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
   const [hover, setHover] = useState(false)
   const [holding, setHolding] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  /** minuman yang ada di gelas sekarang (menentukan uap / es batu) */
+  const [kind, setKind] = useState<Kind>('hot')
+  /** pilihan untuk minuman berikutnya saat gelas kosong */
+  const [pick, setPick] = useState<Kind | null>(null)
+  const STEPS = RECIPE[making ? kind : pick ?? kind]
+  const ice = useRef<THREE.Mesh[]>([])
+  const iceT = useRef<number[]>(ICE.map(() => 0))
+  const steamOn = useRef(1)
   const st = useRef({ shown: 1, holding: false, prog: 0, step: 0, sipAt: -10, pourStop: null as null | (() => void), lastTink: 0, skipClick: false, color: new THREE.Color('#86A84B'), foam: 1 })
 
   const foam = useMemo(
@@ -614,7 +644,8 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
     st.current.sipAt = performance.now()
     const next = Math.max(0, Math.round((level - 0.2) * 10) / 10)
     setLevel(next)
-    setMsg(next <= 0.001 ? 'All gone! Press & hold the glass to make another' : null)
+    setMsg(null)
+    if (next <= 0.001) setPick(null)
   }
 
   useFrame(({ clock, camera }, dtRaw) => {
@@ -626,9 +657,19 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
       const step = STEPS[s.step]
       if (s.holding) {
         s.prog += dt / STEP_SEC
-        const pouring = step.k !== 'stir' && s.prog > 0.3 && s.prog < 0.8
+        const pouring = step.k !== 'stir' && step.k !== 'ice' && s.prog > 0.3 && s.prog < 0.8
         if (pouring && !s.pourStop) s.pourStop = startPour(step.k === 'water' ? 'water' : step.k === 'milk' ? 'milk' : 'thick')
         if (!pouring && s.pourStop) stopPour()
+        if (step.k === 'ice') {
+          // es batu jatuh satu per satu
+          ICE.forEach((_, i) => {
+            const at = 0.12 + i * 0.12
+            if (s.prog >= at && iceT.current[i] === 0) {
+              iceT.current[i] = 0.0001
+              setTimeout(() => sfx.tink(), 160)
+            }
+          })
+        }
         if (step.k === 'stir' && s.prog > 0.2 && s.prog < 0.85 && t - s.lastTink > 0.55) {
           sfx.tink()
           s.lastTink = t
@@ -643,7 +684,7 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
             setMaking(null)
             setLevel(1)
             sfx.ready()
-            setMsg('Your matcha latte is ready! ☕')
+            setMsg(kind === 'iced' ? 'Your iced matcha latte is ready! 🧊' : 'Your hot matcha latte is ready! ☕')
             setTimeout(() => setMsg(null), 2200)
           }
         }
@@ -653,10 +694,11 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
       const pourK = Math.min(1, Math.max(0, (s.prog - 0.3) / 0.5))
       s.shown = prev + (step.to - prev) * pourK
       s.color.lerp(new THREE.Color(step.color), step.k === 'stir' ? dt * 1.5 : pourK > 0 ? dt * 2 : 0)
-      s.foam = step.k === 'stir' ? Math.max(0, (s.prog - 0.3) / 0.6) : 0
+      s.foam = step.k === 'stir' && kind === 'hot' ? Math.max(0, (s.prog - 0.3) / 0.6) : 0
     } else {
       s.shown += (level - s.shown) * (reduced ? 1 : 1 - Math.pow(0.01, dt))
-      if (level > 0) s.foam += (1 - s.foam) * dt * 2
+      if (level > 0 && kind === 'hot') s.foam += (1 - s.foam) * dt * 2
+      if (kind === 'iced') s.foam = 0
     }
     const lv = Math.max(0.0001, s.shown)
     if (liquid.current) {
@@ -667,7 +709,9 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
     if (liquidMat.current) {
       liquidMat.current.color.copy(s.color)
       // air panas masih bening, makin pekat setelah matcha masuk
-      const clear = making && s.step === 0 ? 0.5 : 0.96
+      const clear = making && s.step === 0 ? 0.5 : kind === 'iced' ? 0.9 : 0.96
+      // matcha dingin: es batu di dalam tetap terlihat menembus susu
+      liquidMat.current.depthWrite = kind !== 'iced'
       liquidMat.current.opacity += (clear - liquidMat.current.opacity) * Math.min(1, dt * 3)
     }
     if (foamRef.current) {
@@ -687,10 +731,10 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
     const step = making ? STEPS[s.step] : null
     const pp = s.prog
     if (prop.current) {
-      const on = !!step && step.k !== 'stir'
+      const on = !!step && step.k !== 'stir' && step.k !== 'ice'
       prop.current.visible = on
       if (on && step) {
-        const P = POUR[step.k as Exclude<Step, 'stir'>]
+        const P = POUR[step.k as Exclude<Step, 'stir' | 'ice'>]
         const th = P.tilt
         const [sx, sy] = [P.spout[0] * P.scale, P.spout[1] * P.scale]
         // posisi alas supaya cerat tepat di atas gelas saat miring (dari sisi kanan)
@@ -707,7 +751,7 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
       }
     }
     if (stream.current && streamMat.current) {
-      const pouring = !!step && step.k !== 'stir' && pp > 0.33 && pp < 0.8
+      const pouring = !!step && step.k !== 'stir' && step.k !== 'ice' && pp > 0.33 && pp < 0.8
       stream.current.visible = pouring
       if (pouring && step) {
         const top = M.h + 2.6
@@ -728,16 +772,40 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
         spoon.current.rotation.set(Math.sin(ang) * 0.25, 0, -Math.cos(ang) * 0.25)
       }
     }
-    // uap: lebih banyak kalau minumannya masih ada / sedang dituang air panas
-    const warm = s.shown > 0.02 ? 1 : 0
+    // uap hanya untuk matcha panas; muncul & hilang perlahan
+    const warmGoal = kind === 'hot' && s.shown > 0.02 ? 1 : 0
+    steamOn.current += (warmGoal - steamOn.current) * Math.min(1, dt * 1.2)
+    const nW = wisps.current.length
     wisps.current.forEach((m, i) => {
       if (!m) return
-      const k = ((reduced ? 0.4 : t * 0.22) + i / wisps.current.length) % 1
-      m.position.set(M.cx + Math.sin(t * 0.7 + i * 2) * 0.9 * k, M.h + 0.6 + k * 11, M.cz + Math.cos(t * 0.5 + i) * 0.6 * k)
-      m.scale.set(1 + k * 1.4, 1 + k * 0.8, 1)
+      const k = ((reduced ? 0.4 : t * 0.09) + i / nW) % 1
+      const sway = Math.sin(t * 0.35 + i * 1.7)
+      m.position.set(M.cx + sway * 0.8 * k + Math.sin(i * 2.3) * 0.5, M.h + 0.4 + k * 12, M.cz + Math.cos(t * 0.28 + i) * 0.5 * k)
+      m.scale.set(0.8 + k * 1.9, 0.9 + k * 1.1, 1)
       m.quaternion.copy(camera.quaternion)
-      m.rotateZ(Math.sin(t * 0.4 + i) * 0.3)
-      ;(m.material as THREE.MeshBasicMaterial).opacity = Math.sin(Math.PI * k) * 0.85 * warm
+      m.rotateZ(Math.sin(t * 0.2 + i * 0.9) * 0.18)
+      // naik-turun lembut: muncul pelan di bawah, memudar panjang di atas
+      const fin = THREE.MathUtils.smoothstep(k, 0, 0.22)
+      const fout = 1 - THREE.MathUtils.smoothstep(k, 0.45, 1)
+      ;(m.material as THREE.MeshBasicMaterial).opacity = fin * fout * 0.55 * steamOn.current
+    })
+    // es batu: jatuh ke gelas, lalu mengapung di bawah permukaan susu
+    const top = 0.6 + liquidH * lv
+    ice.current.forEach((m, i) => {
+      if (!m) return
+      const show = kind === 'iced'
+      let p = iceT.current[i]
+      if (p > 0 && p < 1) p = iceT.current[i] = Math.min(1, p + dt * 2.6)
+      m.visible = show && p > 0
+      if (!m.visible) return
+      const [x, z, layer, r] = ICE[i]
+      const rest = 0.6 + ICE_S / 2 + layer * (ICE_S * 0.8)
+      // es mengapung: sebagian menyembul di atas permukaan
+      const float = s.shown > 0.05 ? Math.min(top - ICE_S * 0.15 - (i % 3) * 0.55, M.h - ICE_S / 2 - 0.2) : rest
+      const y = Math.max(rest, float)
+      const fall = 1 - Math.pow(1 - p, 3)
+      m.position.set(M.cx + x, y + (1 - fall) * 10, M.cz + z)
+      m.rotation.set(r * 0.4 + (1 - fall) * 2, r, r * 0.3)
     })
   })
 
@@ -746,11 +814,15 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
     // klik pertama cuma zoom ke gelas; mainnya setelah di-zoom
     if (!focused) return
     if (level > 0.001 && !making) return
+    // gelas kosong: pilih dulu hot / iced
+    if (!making && !pick) return
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
-    if (!making) {
+    if (!making && pick) {
+      setKind(pick)
+      iceT.current = ICE.map(() => 0)
       st.current.step = 0
       st.current.prog = 0
-      st.current.color.set(STEPS[0].color)
+      st.current.color.set(RECIPE[pick][0].color)
       st.current.foam = 0
       setMaking({ step: 0 })
       setMsg(null)
@@ -764,9 +836,20 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
     setHolding(false)
   }
 
+  const empty = level <= 0.001
+  const choosing = focused && !making && empty && !msg
   const status = making
     ? `${making.step + 1}/4 · ${STEPS[making.step].label}${holding ? '…' : ' · keep holding'}`
-    : msg ?? (focused ? (level > 0.001 ? `Click to sip · ${Math.round(level * 5)}/5 left` : 'Press & hold to make a matcha latte') : hover ? 'Matcha latte · click to zoom in' : null)
+    : msg ??
+      (focused
+        ? !empty
+          ? `Click to sip · ${Math.round(level * 5)}/5 left`
+          : pick
+            ? `${pick === 'hot' ? 'Hot' : 'Iced'} matcha latte · press & hold the glass`
+            : 'All gone! Hot or iced this time?'
+        : hover
+          ? `${kind === 'iced' ? 'Iced' : 'Hot'} matcha latte · click to zoom in`
+          : null)
 
   return (
     <group>
@@ -863,18 +946,51 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
           <meshStandardMaterial color="#D5D9DE" metalness={1} roughness={0.2} />
         </mesh>
       </group>
+      {/* es batu (matcha dingin) */}
+      {ICE.map((_, i) => (
+        <RoundedBox
+          key={i}
+          ref={(m: THREE.Mesh | null) => void (m && (ice.current[i] = m))}
+          args={[ICE_S, ICE_S * 0.9, ICE_S]}
+          radius={0.22}
+          smoothness={3}
+          visible={false}
+          renderOrder={2}
+          raycast={() => null}
+        >
+          <meshPhysicalMaterial color="#F4FBFD" roughness={0.08} clearcoat={1} clearcoatRoughness={0.05} transparent opacity={0.78} envMapIntensity={2} />
+        </RoundedBox>
+      ))}
       {/* uap hangat */}
-      {Array.from({ length: 6 }, (_, i) => (
+      {Array.from({ length: 10 }, (_, i) => (
         <mesh key={i} ref={(m) => void (m && (wisps.current[i] = m))} raycast={() => null}>
-          <planeGeometry args={[3, 6]} />
+          <planeGeometry args={[3.4, 6.8]} />
           <meshBasicMaterial map={steam} transparent depthWrite={false} opacity={0} toneMapped={false} />
         </mesh>
       ))}
       {status && (
-        <Html position={[M.cx, M.h * 0.55, M.cz + M.r]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[M.cx, M.h * 0.55, M.cz + M.r]} center zIndexRange={[20, 0]} style={{ pointerEvents: choosing ? 'auto' : 'none' }}>
           <span className="desk-tip matcha-tip">
             {status}
             {making && <i className="matcha-bar" style={{ ['--p' as string]: `${((making.step + st.current.prog) / 4) * 100}%` }} />}
+            {choosing && (
+              <span className="matcha-pick">
+                {(['hot', 'iced'] as Kind[]).map((k) => (
+                  <button
+                    key={k}
+                    className={pick === k ? 'on' : undefined}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      sfx.tink()
+                      setPick(k)
+                    }}
+                  >
+                    {k === 'hot' ? 'Hot' : 'Iced'}
+                  </button>
+                ))}
+              </span>
+            )}
           </span>
         </Html>
       )}

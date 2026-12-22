@@ -4,7 +4,9 @@ import { Desk3D } from './Desk3D'
 import { AboutPanel } from './Panels'
 import { MusicDock } from './MusicDock'
 import { FOV, LABEL, LIVE, POSE_FRONT, isTool, type ObjKey, type ToolKey } from './scene'
-import { playIntro, replayIntro, sfx, unlockAudio, wakeOnVisible } from './sound'
+import { EditPanel } from './EditPanel'
+import { EDIT } from './layout'
+import { audioState, dbg, playIntro, replayIntro, sfx, unlockAudio, wakeOnVisible } from './sound'
 import { music } from './music'
 import { addEvent, isOwner, removeEvent, useEvents } from './store'
 import { todayWIB } from './Calendar3D'
@@ -38,10 +40,10 @@ const BEATS: { k?: ObjKey; side: 'left' | 'right'; tag?: string; big: string; sm
   { side: 'left', big: "Hi, I'm Ela.", small: 'Web developer & graphic designer. Scroll to look around my desk.' },
   { k: 'laptop', side: 'left', tag: '01 · About me', big: 'Get to know me on my MacBook.', small: 'Who I am, my skills, and my experience.', cta: 'Open MacBook' },
   { k: 'board', side: 'right', tag: '02 · Guestbook', big: 'Pin a note on my board.', small: 'Leave a sticky note for me, or tap the clock below to ring it.', cta: 'Write a note' },
-  { k: 'ipad', side: 'right', tag: '03 · Projects', big: 'My design & web work lives on the iPad.', small: 'Lanyards, tees, posters, all the way to a school website.', cta: 'See projects' },
+  { k: 'airpods', side: 'left', tag: '03 · Music', big: 'Some music while you browse?', small: 'Five calm instrumental tracks. Just click the AirPods.', cta: 'Play music' },
   { k: 'cv', side: 'right', tag: '04 · Resume', big: 'My resume is in the kraft envelope.', small: 'View it right here or download it.', cta: 'Open resume' },
-  { k: 'airpods', side: 'left', tag: '05 · Music', big: 'Some music while you browse?', small: 'Five calm instrumental tracks. Just click the AirPods.', cta: 'Play music' },
-  { k: 'notebook', side: 'left', tag: '06 · Doodle', big: 'Grab a pencil and doodle in my notebook.', small: 'Pencil, pen, highlighter and eraser are right beside it. Need a break? Stop by the matcha: take a sip, or make a fresh glass yourself.', cta: 'Open notebook', k2: 'matcha', cta2: 'Have a matcha' },
+  { k: 'ipad', side: 'right', tag: '05 · Projects', big: 'My design & web work lives on the iPad.', small: 'Lanyards, tees, posters, all the way to a school website.', cta: 'See projects' },
+  { k: 'notebook', side: 'left', tag: '06 · Doodle', big: 'Grab a pencil and doodle in my notebook.', small: 'Pencil, pen, highlighter and eraser are right beside it. Need a break? Stop by the matcha: take a sip, or make a fresh glass yourself, hot or iced.', cta: 'Open notebook', k2: 'matcha', cta2: 'Have a matcha' },
   { k: 'phone', side: 'left', tag: '07 · Order', big: 'Want to order? Chat on the iPhone.', small: 'Your message goes straight to my WhatsApp.', cta: 'Chat now' },
   { k: 'calendar', side: 'left', tag: '08 · Schedule & mood', big: 'Check my calendar, tap the lamp.', small: "See when I'm busy, or switch between day and night.", cta: 'Open calendar' },
 ]
@@ -180,6 +182,8 @@ export default function DeskApp() {
     (k: ObjKey) => {
       setHovered(null)
       document.body.style.cursor = ''
+      // mode edit: klik cuma memilih benda (diurus Movable), tidak membuka / zoom
+      if (EDIT) return
       if (k === 'lamp') {
         sfx.lamp(!night)
         setShake((s) => ({ ...s, lamp: performance.now() }))
@@ -240,10 +244,28 @@ export default function DeskApp() {
   )
 
   const live = focus && LIVE.includes(focus) ? focus : null
+  // ajakan scroll baru muncul setelah meja tampil & kamera selesai meluncur (bukan di layar gelap saat memuat)
+  const [cueReady, setCueReady] = useState(false)
+  useEffect(() => {
+    let t = 0
+    const start = () => {
+      setCueReady(false)
+      clearTimeout(t)
+      t = window.setTimeout(() => setCueReady(true), 3300)
+    }
+    addEventListener('desk:intro-start', start)
+    addEventListener('desk:intro', start)
+    return () => {
+      clearTimeout(t)
+      removeEventListener('desk:intro-start', start)
+      removeEventListener('desk:intro', start)
+    }
+  }, [])
   const beatOpacity = (at: number) => (focus ? 0 : Math.max(0, 1 - Math.abs(scrolled - at) / (STEP * 0.45)))
 
   return (
-    <div className={`desk-app${focus ? ' is-focus' : ''}${tool ? ' is-drawing' : ''}`}>
+    <div className={`desk-app${focus ? ' is-focus' : ''}${tool ? ' is-drawing' : ''}${EDIT ? ' is-edit' : ''}`}>
+      {EDIT && <EditPanel />}
       <h1 className="sr-only">Ela — web developer & graphic designer. An interactive studio-desk portfolio.</h1>
 
       <div
@@ -321,7 +343,7 @@ export default function DeskApp() {
           // pembuka: tanpa teks besar biar meja kelihatan utuh, cuma ajakan scroll kecil di bawah
           if (i === 0)
             return (
-              <section key={i} className="desk-intro-cue" style={{ opacity: o, visibility: o > 0.01 ? 'visible' : 'hidden' }}>
+              <section key={i} className="desk-intro-cue" style={{ opacity: cueReady ? o : 0, visibility: cueReady && o > 0.01 ? 'visible' : 'hidden' }}>
                 <h2 className="sr-only">{b.big}</h2>
                 <p className="sr-only">{b.small}</p>
                 <span className="desk-scrollcue"><TrackpadCue />Scroll to explore</span>
@@ -357,6 +379,7 @@ export default function DeskApp() {
         </nav>
       </header>
 
+      {AUDIO_DEBUG && <AudioDebug />}
       {/* penutup: latar blur + sapaan + sosmed + kembali ke awal */}
       <Outro show={scrolled > 0.93 && !focus} onTop={() => backToStart(reduced)} />
 
@@ -416,6 +439,8 @@ function backToStart(reduced: boolean) {
   }, 420)
 }
 
+const AUDIO_DEBUG = typeof location !== 'undefined' && location.search.includes('debug-audio')
+
 const SOCIAL: { label: string; key: string }[] = [
   { label: 'Email', key: 'gmail' },
   { label: 'WhatsApp', key: 'whatsapp' },
@@ -468,6 +493,26 @@ function Outro({ show, onTop }: { show: boolean; onTop: () => void }) {
 }
 
 /** Ikon trackpad dengan dua jari yang mengusap ke bawah (ajakan scroll). */
+/** Kotak kecil untuk melacak suara hilang: buka web dengan ?debug-audio */
+function AudioDebug() {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 500)
+    return () => clearInterval(id)
+  }, [])
+  const a = audioState()
+  return (
+    <div className="desk-adebug">
+      <b>audio: {a.state}</b> · {a.time.toFixed(1)}s · {a.rate} Hz · latency {Math.round((a.base + a.out) * 1000)} ms
+      <br />
+      contexts {dbg.created} · rebuilds {dbg.rebuilds}
+      {dbg.lines.map((l, i) => (
+        <div key={i}>{l}</div>
+      ))}
+    </div>
+  )
+}
+
 function TrackpadCue() {
   return (
     <svg className="desk-pad" viewBox="0 0 64 48" aria-hidden="true">

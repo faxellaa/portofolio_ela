@@ -9,6 +9,8 @@ import { sfx } from './sound'
 
 const PW = 20.2
 const PH = 28.6
+/** tinggi lembar bawah (cukup jauh di bawah lembar atas supaya tidak saling tembus) */
+const BOTTOM_Y = -0.12
 const EW = size(OBJ.cv.x)
 const ED = size(OBJ.cv.z)
 const ET = 0.28
@@ -49,51 +51,55 @@ function useCvPages() {
 }
 
 /**
- * Binder clip hitam (penjepit kertas) yang menjepit tepi atas CV.
- * Koordinat lokal: x = sepanjang tepi kertas, y = ke arah tepi (+y keluar kertas), z = ke atas.
+ * Binder clip hitam kecil (ukuran 155, lebar ±3,2 cm) menjepit tengah tepi atas CV,
+ * gagang kawatnya terlipat ke atas keluar dari kertas seperti di foto.
+ * Koordinat lokal: x = sepanjang tepi kertas, y = keluar dari kertas (+y), z = ke atas.
  */
 function BinderClip() {
-  const W = 3.4
+  const W = 3.2
   const body = useMemo(() => {
-    // penampang segitiga khas binder clip: rahang tipis di kertas, naik ke punggung yang membulat
+    // penampang: rahang tipis di atas kertas yang naik ke punggung bergulung di tepi
     const sh = new THREE.Shape()
-    sh.moveTo(-1.45, 0.03)
-    sh.lineTo(0.42, 0.98)
-    sh.quadraticCurveTo(0.7, 1.12, 0.78, 0.82)
-    sh.lineTo(0.8, 0.12)
-    sh.quadraticCurveTo(0.8, 0.0, 0.66, 0.0)
-    sh.lineTo(-1.45, -0.0)
+    sh.moveTo(-1.35, 0.02)
+    sh.lineTo(-0.05, 0.42)
+    sh.quadraticCurveTo(0.12, 0.48, 0.14, 0.32)
+    sh.lineTo(0.14, 0.0)
     sh.closePath()
-    const g = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 3, curveSegments: 16 })
+    const g = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 12 })
     g.translate(0, 0, -W / 2)
-    // bentuk (y,z) dibuat di bidang XY lalu dipetakan: X→y, Y→z, ekstrusi Z→x
     g.applyMatrix4(new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1))
     g.computeVertexNormals()
     return g
   }, [])
-  const handle = useMemo(() => {
-    // gagang kawat yang dilipat rebah di atas kertas: kaki dari punggung, ujung bertelinga
+  // gagang: dua kaki dari gulungan, menyempit jadi "leher", lalu lingkaran membulat di ujung
+  const handle = (dz: number, spread: number) => {
+    const s = spread
     const pts = [
-      [-1.32, 0.62, 0.92], [-1.36, -0.4, 0.55], [-1.3, -1.6, 0.16], [-1.05, -2.5, 0.1], [-0.55, -2.62, 0.1], [-0.42, -2.35, 0.1],
-      [0.42, -2.35, 0.1], [0.55, -2.62, 0.1], [1.05, -2.5, 0.1], [1.3, -1.6, 0.16], [1.36, -0.4, 0.55], [1.32, 0.62, 0.92],
+      [-0.95 * s, 0.12, 0.42 + dz], [-0.78 * s, 0.9, 0.3 + dz], [-0.5 * s, 1.75, 0.2 + dz], [-0.3 * s, 2.15, 0.17 + dz],
+      [-0.52 * s, 2.55, 0.16 + dz], [-0.4 * s, 2.92, 0.16 + dz], [0, 3.02, 0.16 + dz], [0.4 * s, 2.92, 0.16 + dz],
+      [0.52 * s, 2.55, 0.16 + dz], [0.3 * s, 2.15, 0.17 + dz], [0.5 * s, 1.75, 0.2 + dz], [0.78 * s, 0.9, 0.3 + dz], [0.95 * s, 0.12, 0.42 + dz],
     ].map(([x, y, z]) => new THREE.Vector3(x, y, z))
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 120, 0.055, 10, false)
-  }, [])
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 160, 0.045, 10, false)
+  }
+  const handles = useMemo(() => [handle(0, 1), handle(0.06, 0.94)], [])
+  const black = <meshPhysicalMaterial color="#111113" metalness={0.5} roughness={0.35} clearcoat={0.7} clearcoatRoughness={0.25} />
   return (
     <group>
-      {/* badan logam hitam */}
       <mesh geometry={body} castShadow>
-        <meshPhysicalMaterial color="#141416" metalness={0.55} roughness={0.32} clearcoat={0.6} clearcoatRoughness={0.25} />
+        {black}
       </mesh>
-      {/* bibir rahang yang tergulung */}
-      <mesh position={[0, -1.45, 0.06]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.07, 0.07, W + 0.06, 16]} />
-        <meshPhysicalMaterial color="#141416" metalness={0.55} roughness={0.3} />
-      </mesh>
-      {/* gagang kawat perak */}
-      <mesh geometry={handle} castShadow>
-        <meshStandardMaterial color="#D9DDE2" metalness={1} roughness={0.18} />
-      </mesh>
+      {/* gulungan di punggung: tiga ruas, celahnya tempat kaki gagang masuk */}
+      {[-1.15, 0, 1.15].map((x, i) => (
+        <mesh key={i} position={[x, 0.1, 0.4]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.11, 0.11, i === 1 ? 1.5 : 0.75, 18]} />
+          {black}
+        </mesh>
+      ))}
+      {handles.map((g, i) => (
+        <mesh key={i} geometry={g} castShadow>
+          <meshStandardMaterial color="#E3E6EA" metalness={1} roughness={0.15} />
+        </mesh>
+      ))}
     </group>
   )
 }
@@ -134,7 +140,7 @@ export function CvEnvelope({ open, reduced }: { open: boolean; reduced: boolean 
           new THREE.Vector3(cx - 0.6, 4.5, zIn - 13),
           new THREE.Vector3(cx - 0.4, 9, zMid - 6),
           new THREE.Vector3(cx, 3, zMid - 1),
-          new THREE.Vector3(cx, ET + 0.06, zMid),
+          new THREE.Vector3(cx, ET + 0.16, zMid),
         ],
         false,
         'centripetal',
@@ -191,7 +197,7 @@ export function CvEnvelope({ open, reduced }: { open: boolean; reduced: boolean 
     if (isLanded !== landed) setLanded(isLanded)
     // pose tiap lembar: atas = (0,0,0); bawah = sedikit bergeser & di bawahnya
     const fl = flip.current
-    if (fl.p < 1) fl.p = Math.min(1, fl.p + dt / (reduced ? 0.01 : 0.6))
+    if (fl.p < 1) fl.p = Math.min(1, fl.p + dt / (reduced ? 0.01 : 0.8))
     const q = fl.p
     const eq = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2
     pageRefs.forEach((ref, i) => {
@@ -200,16 +206,19 @@ export function CvEnvelope({ open, reduced }: { open: boolean; reduced: boolean 
       const isTopNow = i === front
       const moving = fl.p < 1 && i === fl.from
       if (moving) {
-        // lembar yang dibalik: terangkat & meluncur ke kanan, lalu turun ke bawah tumpukan
+        // lembar yang dibalik diangkat & digeser KELUAR dari tumpukan dulu (tidak ada bagian yang
+        // menyentuh lembar lain), baru diturunkan di samping lalu diselipkan ke bawah.
+        // Tanpa memiringkan kertas, supaya tidak ada ujung yang "menembus" lembar lainnya.
         const arc = Math.sin(Math.PI * eq)
-        m.position.set(0.35 * eq + arc * PW * 0.5, (eq < 0.5 ? 0.06 : -0.06) + arc * 1.4, 0.3 * eq - arc * 0.6)
-        m.rotation.set(-Math.PI / 2 + arc * 0.05, -arc * 0.18, 0.015 * eq + arc * 0.05)
+        const up = eq < 0.5 ? 0.06 + arc * 1.6 : BOTTOM_Y + 1.6 * Math.pow(arc, 40)
+        m.position.set(0.35 * eq + arc * PW * 1.06, up, 0.3 * eq - arc * 0.5)
+        m.rotation.set(-Math.PI / 2, 0, 0.015 * eq + arc * 0.06)
       } else if (isTopNow) {
         const k = fl.p < 1 ? eq : 1
-        m.position.set(0.35 * (1 - k), 0.06 * k - 0.06 * (1 - k), 0.3 * (1 - k))
+        m.position.set(0.35 * (1 - k), 0.06 * k + BOTTOM_Y * (1 - k), 0.3 * (1 - k))
         m.rotation.set(-Math.PI / 2, 0, 0.015 * (1 - k))
       } else {
-        m.position.set(0.35, -0.06, 0.3)
+        m.position.set(0.35, BOTTOM_Y, 0.3)
         m.rotation.set(-Math.PI / 2, 0, 0.015)
       }
     })
@@ -255,7 +264,7 @@ export function CvEnvelope({ open, reduced }: { open: boolean; reduced: boolean 
             key={i}
             ref={pageRefs[i]}
             geometry={geo}
-            position={i ? [0.35, -0.06, 0.3] : [0, 0.06, 0]}
+            position={i ? [0.35, BOTTOM_Y, 0.3] : [0, 0.06, 0]}
             rotation={[-Math.PI / 2, 0, i ? 0.015 : 0]}
             castShadow
             receiveShadow
@@ -277,7 +286,7 @@ export function CvEnvelope({ open, reduced }: { open: boolean; reduced: boolean 
             <meshStandardMaterial map={pages[i]} emissiveMap={pages[i]} emissive="#ffffff" emissiveIntensity={0.12} roughness={0.9} side={THREE.DoubleSide} />
           </mesh>
         ))}
-        <group position={[PW / 2 - 4.2, 0.1, -PH / 2 + 0.15]} rotation={[-Math.PI / 2, 0, -0.04]}>
+        <group position={[0, 0.1, -PH / 2 + 0.05]} rotation={[-Math.PI / 2, 0, 0]}>
           <BinderClip />
         </group>
       </group>

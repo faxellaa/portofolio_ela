@@ -3,6 +3,8 @@ import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { DESK, OBJ } from './scene'
 import { canvasTexture } from './textures'
+import { Movable } from './Movable'
+import { EDIT } from './layout'
 
 /** Kain putih bergaris kotak abu-abu (seperti taplak meja). 1 tekstur = 40 × 40 cm. */
 function useClothTexture() {
@@ -237,7 +239,7 @@ export function WallPlates({ night, onToggle }: { night: boolean; onToggle: () =
   return (
     <group>
       {/* saklar: plat berlubang persegi + tombol rocker di dalamnya */}
-      <group position={[100, 28, 0.02]}>
+      <group position={[108.6, 28, 0.02]}>
         <mesh geometry={square} castShadow receiveShadow>
           <meshPhysicalMaterial {...white} />
         </mesh>
@@ -248,6 +250,7 @@ export function WallPlates({ night, onToggle }: { night: boolean; onToggle: () =
         </mesh>
         <group
           onClick={(e) => {
+            if (EDIT) return
             e.stopPropagation()
             onToggle()
           }}
@@ -269,7 +272,7 @@ export function WallPlates({ night, onToggle }: { night: boolean; onToggle: () =
         </group>
       </group>
       {/* stop kontak: plat berlubang bulat, ceruk dalam, dua lubang colokan, klip ground */}
-      <group position={[108.6, 28, 0.02]}>
+      <group position={[100, 28, 0.02]}>
         <mesh geometry={round} castShadow receiveShadow>
           <meshPhysicalMaterial {...white} />
         </mesh>
@@ -427,7 +430,9 @@ export function Room({ night }: { night: boolean }) {
         <meshStandardMaterial color="#C9995F" roughness={0.8} />
       </RoundedBox>
       <Tablecloth />
-      <Bookshelf night={night} />
+      <Movable k="shelf">
+        <Bookshelf night={night} />
+      </Movable>
     </>
   )
 }
