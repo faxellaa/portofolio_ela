@@ -1,0 +1,446 @@
+import { renderIntro } from './introSound'
+import { renderCardTick, renderClack, renderClipJingle, renderPaper, renderStrapLoop, renderSwitch, type PaperKind } from './paperSound'
+// Semua suara dibuat langsung dengan Web Audio API, jadi tidak perlu file audio.
+// Browser baru mengizinkan suara setelah pengunjung klik/ketuk pertama kali.
+
+let ctx: AudioContext | null = null
+let master: GainNode | null = null
+let musicBus: GainNode | null = null
+let enabled = true
+
+function makeContext() {
+  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+  if (!AC) return null
+  try {
+    ctx = new AC()
+  } catch {
+    ctx = null
+    return null
+  }
+  // SATU konteks untuk efek suara & musik, lewat satu limiter di ujung:
+  // keras-pelannya konsisten, tidak ada dua mesin yang "berebut" speaker.
+  const limiter = ctx.createDynamicsCompressor()
+  limiter.threshold.value = -3
+  limiter.knee.value = 0
+  limiter.ratio.value = 20
+  limiter.attack.value = 0.002
+  limiter.release.value = 0.15
+  limiter.connect(ctx.destination)
+  // efek suara: kompresor lembut supaya kertas/klik/saklar sama kerasnya
+  const sfxComp = ctx.createDynamicsCompressor()
+  sfxComp.threshold.value = -20
+  sfxComp.knee.value = 12
+  sfxComp.ratio.value = 3
+  sfxComp.attack.value = 0.003
+  sfxComp.release.value = 0.2
+  sfxComp.connect(limiter)
+  master = ctx.createGain()
+  master.gain.value = 1
+  master.connect(sfxComp)
+  musicBus = ctx.createGain()
+  musicBus.gain.value = 1
+  musicBus.connect(limiter)
+  return ctx
+}
+
+/**
+ * Safari hanya mau bunyi kalau AudioContext DIBUAT di dalam klik/ketukan pengunjung.
+ * Jadi sebelum ada interaksi, konteks tidak dibuat sama sekali (lihat unlockAudio).
+ */
+function audio() {
+  if (!ctx) {
+    if (!gestured) return null
+    makeContext()
+  }
+  if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume()
+  return ctx
+}
+let gestured = false
+
+function env(c: AudioContext, g: GainNode, peak: number, attack: number, release: number) {
+  const t = c.currentTime
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(peak, t + attack)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + release)
+}
+
+function tone(freq: number, type: OscillatorType, peak: number, attack: number, release: number, endFreq?: number) {
+  const c = audio()
+  if (!c || !master || !enabled) return
+  const o = c.createOscillator()
+  const g = c.createGain()
+  o.type = type
+  o.frequency.setValueAtTime(freq, c.currentTime)
+  if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, c.currentTime + attack + release)
+  o.connect(g).connect(master)
+  env(c, g, peak, attack, release)
+  o.start()
+  o.stop(c.currentTime + attack + release + 0.05)
+}
+
+
+/** Suara kertas: lihat paperSound.ts (gesekan halus + kibasan udara + "pap"). */
+function paperSynth(kind: PaperKind, vol = 0.55) {
+  playData((sr) => renderPaper(kind, sr), Math.min(vol, 0.5), 'paper-' + kind)
+}
+/**
+ * Bunyi sintetis dirender sekali lalu disimpan (beberapa variasi per jenis),
+ * jadi klik berikutnya tidak menahan layar untuk menghitung ulang suaranya.
+ */
+const bufCache = new Map<string, AudioBuffer[]>()
+const VARIANTS = 3
+/**
+ * Samakan kerasnya: semua bunyi diukur dari bagian 40 ms yang paling keras
+ * (bukan cuma puncaknya), lalu disetel ke tingkat yang sama.
+ */
+function normalize(data: Float32Array, sr: number, target = 0.16) {
+  const win = Math.max(1, Math.floor(sr * 0.04))
+  let sum = 0
+  let best = 0
+  for (let i = 0; i < data.length; i++) {
+    sum += data[i] * data[i]
+    if (i >= win) sum -= data[i - win] * data[i - win]
+    if (i >= win - 1) best = Math.max(best, sum / win)
+  }
+  if (best <= 0 && data.length) best = data.reduce((a, v) => a + v * v, 0) / data.length
+  let gain = best > 0 ? target / Math.sqrt(best) : 1
+  let peak = 0
+  for (const v of data) peak = Math.max(peak, Math.abs(v))
+  if (peak * gain > 0.95) gain = 0.95 / peak
+  for (let i = 0; i < data.length; i++) data[i] *= gain
+  return data
+}
+function renderBuf(c: AudioContext, make: (sr: number) => Float32Array) {
+  const data = normalize(make(c.sampleRate), c.sampleRate)
+  const buf = c.createBuffer(1, data.length, c.sampleRate)
+  buf.getChannelData(0).set(data)
+  return buf
+}
+function getBuf(c: AudioContext, make: (sr: number) => Float32Array, key?: string) {
+  if (!key) return renderBuf(c, make)
+  const list = bufCache.get(key) ?? []
+  bufCache.set(key, list)
+  if (list.length < VARIANTS) {
+    // pakai yang sudah ada sekarang, siapkan variasi berikutnya saat senggang
+    if (list.length) {
+      idle(() => list.length < VARIANTS && list.push(renderBuf(c, make)))
+      return list[Math.floor(Math.random() * list.length)]
+    }
+    const b = renderBuf(c, make)
+    list.push(b)
+    return b
+  }
+  return list[Math.floor(Math.random() * list.length)]
+}
+const idle = (f: () => void) => {
+  const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback
+  if (ric) ric(f, { timeout: 1500 })
+  else setTimeout(f, 60)
+}
+/** Render semua bunyi klik/kertas di waktu senggang setelah audio aktif. */
+function prewarm(c: AudioContext) {
+  const jobs: [string, (sr: number) => Float32Array][] = [
+    ['paper-balik', (sr) => renderPaper('balik', sr)],
+    ['paper-taruh', (sr) => renderPaper('taruh', sr)],
+    ['paper-keluar', (sr) => renderPaper('keluar', sr)],
+    ['paper-masuk', (sr) => renderPaper('masuk', sr)],
+    ['paper-swish', (sr) => renderPaper('swish', sr)],
+    ['switch-true', (sr) => renderSwitch(sr, true)],
+    ['switch-false', (sr) => renderSwitch(sr, false)],
+    ['clack', renderClack],
+  ]
+  let i = 0
+  const next = () => {
+    if (i >= jobs.length * 2) return
+    const [key, make] = jobs[i % jobs.length]
+    i++
+    const list = bufCache.get(key) ?? []
+    bufCache.set(key, list)
+    if (list.length < VARIANTS) list.push(renderBuf(c, make))
+    idle(next)
+  }
+  idle(next)
+}
+function playData(make: (sr: number) => Float32Array, vol: number, key?: string) {
+  const c = audio()
+  if (!c || !master || !enabled) return
+  const buf = getBuf(c, make, key)
+  const s = c.createBufferSource()
+  s.buffer = buf
+  // sedikit variasi tiap kali, biar tidak terdengar seperti rekaman yang diulang
+  s.playbackRate.value = 0.97 + Math.random() * 0.06
+  const g = c.createGain()
+  g.gain.value = vol
+  s.connect(g).connect(master)
+  s.start()
+}
+
+/**
+ * Kalau mau pakai rekaman asli: taruh file di public/sfx/ dengan nama
+ * kertas-keluar.mp3, kertas-balik.mp3, kertas-masuk.mp3. Kalau ada, file itu
+ * yang dipakai; kalau tidak ada, pakai suara sintetis di atas.
+ */
+const samples: Record<string, AudioBuffer | null | 'loading'> = {}
+function sample(name: string, fallback: () => void) {
+  const c = audio()
+  if (!c || !master || !enabled) return
+  const s = samples[name]
+  if (s && s !== 'loading') {
+    const src = c.createBufferSource()
+    src.buffer = s
+    src.connect(master)
+    src.start()
+    return
+  }
+  fallback()
+  if (s === undefined) {
+    samples[name] = 'loading'
+    fetch(`/sfx/${name}.mp3`)
+      .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('audio') ? r.arrayBuffer() : Promise.reject()))
+      .then((b) => c.decodeAudioData(b))
+      .then((buf) => (samples[name] = buf))
+      .catch(() => (samples[name] = null))
+  }
+}
+
+/** Suara tuang cairan: noise bergelembung yang menyala selama dituang. Kembalikan fungsi stop. */
+export function startPour(kind: 'water' | 'thick' | 'milk'): () => void {
+  const c = audio()
+  if (!c || !master || !enabled) return () => {}
+  const len = c.sampleRate * 2
+  const buf = c.createBuffer(1, len, c.sampleRate)
+  const d = buf.getChannelData(0)
+  let lp = 0
+  for (let i = 0; i < len; i++) {
+    lp += 0.25 * (Math.random() * 2 - 1 - lp)
+    // gelembung kecil acak
+    const bubble = Math.random() < 0.0009 ? 1 : 0
+    d[i] = lp * 0.6 + bubble * (Math.random() * 2 - 1)
+  }
+  const s = c.createBufferSource()
+  s.buffer = buf
+  s.loop = true
+  const bp = c.createBiquadFilter()
+  bp.type = 'bandpass'
+  bp.frequency.value = kind === 'water' ? 1400 : kind === 'milk' ? 900 : 650
+  bp.Q.value = 0.9
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, c.currentTime)
+  g.gain.exponentialRampToValueAtTime(kind === 'water' ? 0.5 : 0.4, c.currentTime + 0.12)
+  // nada naik pelan seiring gelas makin penuh
+  bp.frequency.linearRampToValueAtTime(bp.frequency.value * 1.6, c.currentTime + 2.5)
+  s.connect(bp).connect(g).connect(master)
+  s.start()
+  return () => {
+    const t = c.currentTime
+    g.gain.cancelScheduledValues(t)
+    g.gain.setValueAtTime(g.gain.value, t)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15)
+    s.stop(t + 0.2)
+  }
+}
+
+export const sfx = {
+  /** seruput "sluurp" */
+  sip: () => {
+    const c = audio()
+    if (!c || !master || !enabled) return
+    const dur = 0.42
+    const len = Math.floor(c.sampleRate * dur)
+    const buf = c.createBuffer(1, len, c.sampleRate)
+    const d = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) {
+      const t = i / len
+      d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t) * (0.6 + 0.4 * Math.sin(t * 60))
+    }
+    const s = c.createBufferSource()
+    s.buffer = buf
+    const bp = c.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.Q.value = 3
+    bp.frequency.setValueAtTime(700, c.currentTime)
+    bp.frequency.exponentialRampToValueAtTime(2400, c.currentTime + dur)
+    const g = c.createGain()
+    g.gain.value = 0.5
+    s.connect(bp).connect(g).connect(master)
+    s.start()
+    setTimeout(() => tone(260, 'sine', 0.06, 0.01, 0.12, 180), 430)
+  },
+  /** sendok menyentuh gelas */
+  tink: () => tone(3100 + Math.random() * 400, 'sine', 0.05, 0.002, 0.25),
+  /** minuman jadi */
+  ready: () => {
+    tone(880, 'sine', 0.06, 0.01, 0.2)
+    setTimeout(() => tone(1320, 'sine', 0.06, 0.01, 0.3), 120)
+  },
+  /** kertas ditarik keluar dari amplop */
+  paperOut: () => sample('kertas-keluar', () => paperSynth('keluar')),
+  /** kertas dimasukkan kembali */
+  paperIn: () => sample('kertas-masuk', () => paperSynth('masuk')),
+  /** halaman dibalik */
+  flip: () => sample('kertas-balik', () => paperSynth('balik')),
+  /** klik umum */
+  click: () => tone(1400, 'sine', 0.08, 0.004, 0.06),
+  /** buka panel */
+  open: () => tone(520, 'sine', 0.07, 0.01, 0.18, 880),
+  /** tutup panel */
+  close: () => tone(700, 'sine', 0.06, 0.01, 0.16, 380),
+  /** saklar lampu */
+  lamp: (on = true) => playData((sr) => renderSwitch(sr, on), 0.45, 'switch-' + on),
+  /** jam bergetar */
+  buzz: () => {
+    for (let i = 0; i < 3; i++) setTimeout(() => tone(140, 'sawtooth', 0.05, 0.01, 0.09), i * 130)
+  },
+  /** jam alarm: "titit titit" */
+  alarm: () => {
+    const beep = (t: number) => setTimeout(() => tone(2600, 'square', 0.05, 0.004, 0.07), t)
+    ;[0, 130, 420, 550].forEach(beep)
+  },
+  /** kertas "srek" */
+  paper: () => paperSynth('taruh', 0.4),
+  /** halaman kalender dibalik */
+  page: () => paperSynth('balik', 0.35),
+  /** tali / kartu berayun */
+  swish: () => paperSynth('swish', 0.35),
+  /** pensil beradu di wadah */
+  clack: () => playData(renderClack, 0.4, 'clack'),
+  /** kartu di sleeve bening disentuh */
+  cardTick: () => playData((sr) => renderCardTick(sr), 0.22),
+  /** jepitan logam lanyard */
+  clip: () => {
+    playData((sr) => renderClipJingle(sr), 0.1)
+    paperSynth('swish', 0.22)
+  },
+  /** kaktus "pop" */
+  pop: () => tone(320, 'sine', 0.1, 0.005, 0.15, 900),
+}
+
+/**
+ * Safari (dan iPhone) baru mengizinkan suara kalau AudioContext "dibuka" di dalam
+ * klik/ketukan pengunjung DAN langsung memutar sesuatu. Dulu tugas ini kebetulan
+ * dikerjakan suara angin; sekarang diganti bunyi hening 1 sampel.
+ */
+/**
+ * Dipanggil di SETIAP klik/ketukan/tombol (bukan cuma yang pertama), supaya
+ * suara yang dibekukan browser (pindah tab, Mac tidur, ganti AirPods) bangun lagi.
+ * Konteks lama cukup di-resume; konteks baru hanya dibuat kalau yang lama
+ * benar-benar tertutup, atau sudah lama gagal di-resume (maks. sekali per 10 dtk),
+ * karena Safari membatasi jumlah AudioContext.
+ */
+let pendingAt = 0
+let lastRebuild = 0
+export function unlockAudio() {
+  gestured = true
+  const now = performance.now()
+  const st = ctx?.state as string | undefined
+  const stuck = pendingAt > 0 && now - pendingAt > 2500 && st !== 'running' && now - lastRebuild > 10000
+  if (ctx && (st === 'closed' || stuck)) {
+    lastRebuild = now
+    if (st !== 'closed') void ctx.close().catch(() => {})
+    ctx = null
+    master = null
+    musicBus = null
+    pendingAt = 0
+  }
+  const c = audio()
+  if (!c || !master) return false
+  if (!bufCache.size) {
+    // buffer 1 sampel: "kunci" Safari dibuka di dalam klik pertama
+    try {
+      const b = c.createBuffer(1, 1, c.sampleRate)
+      const src = c.createBufferSource()
+      src.buffer = b
+      src.connect(master)
+      src.start(0)
+    } catch {
+      /* abaikan */
+    }
+    prewarm(c)
+  }
+  if (c.state !== 'running') {
+    if (!pendingAt) pendingAt = now
+    void c
+      .resume()
+      .then(() => {
+        pendingAt = 0
+        if (introState === 'waiting') introNow()
+      })
+      .catch(() => {})
+  } else {
+    pendingAt = 0
+    if (introState === 'waiting') introNow()
+  }
+  return c.state === 'running'
+}
+
+/** Konteks & jalur musik bersama (untuk music.ts). Null sebelum pengunjung klik. */
+export function audioGraph(): { ctx: AudioContext; bus: GainNode } | null {
+  const c = audio()
+  if (!c || !musicBus) return null
+  return { ctx: c, bus: musicBus }
+}
+
+/** Putar ulang suara pembuka (dipakai "Back to the start"). */
+export function replayIntro() {
+  playData(renderIntro, 0.5, 'intro')
+}
+
+/** Saat tab kembali terlihat, coba bangunkan suara (Chrome mengizinkan; Safari menunggu klik). */
+export function wakeOnVisible() {
+  if (document.visibilityState !== 'visible' || !ctx) return
+  if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
+}
+
+let introState: 'idle' | 'waiting' | 'done' = 'idle'
+function introNow() {
+  introState = 'done'
+  playData(renderIntro, 0.5, 'intro')
+}
+/**
+ * Suara pembuka saat website dibuka. Browser melarang suara sebelum pengunjung
+ * berinteraksi, jadi kalau diblokir, suara ini menunggu klik/ketukan pertama.
+ */
+export function playIntro() {
+  if (introState !== 'idle') return
+  // jangan bikin AudioContext sebelum ada klik (Safari bakal membisukannya)
+  if (ctx && ctx.state === 'running') introNow()
+  else introState = 'waiting'
+}
+
+export function setSoundEnabled(on: boolean) {
+  enabled = on
+}
+
+let strapBuf: AudioBuffer | null = null
+/** Suara tali lanyard ketarik: mulai saat kartu dipegang, kerasnya ikut kecepatan tarikan. */
+export function startStrap() {
+  const c = audio()
+  if (!c || !master || !enabled) return { set: (_v: number) => {}, stop: () => {} }
+  if (!strapBuf) {
+    const d = renderStrapLoop(c.sampleRate)
+    strapBuf = c.createBuffer(1, d.length, c.sampleRate)
+    strapBuf.getChannelData(0).set(d)
+  }
+  const s = c.createBufferSource()
+  s.buffer = strapBuf
+  s.loop = true
+  const g = c.createGain()
+  g.gain.value = 0
+  s.connect(g).connect(master)
+  s.start()
+  let stopped = false
+  return {
+    set: (v: number) => {
+      if (stopped) return
+      const t = c.currentTime
+      g.gain.setTargetAtTime(Math.min(1, v) * 0.32, t, 0.04)
+      s.playbackRate.setTargetAtTime(0.85 + Math.min(1, v) * 0.35, t, 0.05)
+    },
+    stop: () => {
+      if (stopped) return
+      stopped = true
+      g.gain.setTargetAtTime(0, c.currentTime, 0.05)
+      s.stop(c.currentTime + 0.3)
+    },
+  }
+}

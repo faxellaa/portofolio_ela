@@ -1,0 +1,511 @@
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Canvas } from '@react-three/fiber'
+import { Desk3D } from './Desk3D'
+import { AboutPanel } from './Panels'
+import { MusicDock } from './MusicDock'
+import { FOV, LABEL, LIVE, POSE_FRONT, isTool, type ObjKey, type ToolKey } from './scene'
+import { playIntro, replayIntro, sfx, unlockAudio, wakeOnVisible } from './sound'
+import { music } from './music'
+import { addEvent, isOwner, removeEvent, useEvents } from './store'
+import { todayWIB } from './Calendar3D'
+import { navigate } from '../router'
+import { profile } from '../data/profile'
+import { brandIcons } from '../data/brandIcons'
+import './desk.css'
+
+function usePrefersReducedMotion() {
+  const [r, setR] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  useEffect(() => {
+    const m = matchMedia('(prefers-reduced-motion: reduce)')
+    const on = () => setR(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return r
+}
+
+function hasWebGL() {
+  try {
+    const c = document.createElement('canvas')
+    return !!(c.getContext('webgl2') || c.getContext('webgl'))
+  } catch {
+    return false
+  }
+}
+
+/** Bab cerita saat scroll: tiap bab menampilkan satu benda + fungsinya (urutan = STORY di Desk3D). */
+const BEATS: { k?: ObjKey; side: 'left' | 'right'; tag?: string; big: string; small: string; cta?: string }[] = [
+  { side: 'left', big: "Hi, I'm Ela.", small: 'Web developer & graphic designer. Scroll to look around my desk.' },
+  { k: 'laptop', side: 'left', tag: '01 · About me', big: 'Get to know me on my MacBook.', small: 'Who I am, my skills, and my experience.', cta: 'Open MacBook' },
+  { k: 'board', side: 'right', tag: '02 · Guestbook', big: 'Pin a note on my board.', small: 'Leave a sticky note for me, or tap the clock below to ring it.', cta: 'Write a note' },
+  { k: 'ipad', side: 'right', tag: '03 · Projects', big: 'My design & web work lives on the iPad.', small: 'Lanyards, tees, posters, all the way to a school website.', cta: 'See projects' },
+  { k: 'cv', side: 'right', tag: '04 · Resume', big: 'My resume is in the kraft envelope.', small: 'View it right here or download it.', cta: 'Open resume' },
+  { k: 'airpods', side: 'left', tag: '05 · Music', big: 'Some music while you browse?', small: 'Five calm instrumental tracks. Just click the AirPods.', cta: 'Play music' },
+  { k: 'notebook', side: 'left', tag: '06 · Doodle', big: 'Grab a pencil and doodle in my notebook.', small: 'Pencil, pen, highlighter, and eraser are right beside it.', cta: 'Open notebook' },
+  { k: 'phone', side: 'left', tag: '07 · Order', big: 'Want to order? Chat on the iPhone.', small: 'Your message goes straight to my WhatsApp.', cta: 'Chat now' },
+  { k: 'calendar', side: 'left', tag: '08 · Schedule & mood', big: 'Check my calendar, tap the lamp.', small: "See when I'm busy, or switch between day and night.", cta: 'Open calendar' },
+]
+const STEP = 1 / BEATS.length
+
+
+export default function DeskApp() {
+  const reduced = usePrefersReducedMotion()
+  const progress = useRef(0)
+  const pan = useRef(0)
+  const drag = useRef<{ x: number; start: number } | null>(null)
+  const [scrolled, setScrolled] = useState(0)
+  const [focus, setFocus] = useState<ObjKey | null>(null)
+  const [tool, setTool] = useState<ToolKey | null>(null)
+  const [about, setAbout] = useState(false)
+  const [hovered, setHovered] = useState<ObjKey | null>(null)
+  const [night, setNight] = useState(() => {
+    // ?siang / ?malam untuk memaksa mode; selain itu ikut jam WIB
+    const q = new URLSearchParams(location.search)
+    if (q.has('siang') || q.has('day')) return false
+    if (q.has('malam') || q.has('night')) return true
+    const h = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }))
+    return h >= 18 || h < 6
+  })
+  const [shake, setShake] = useState({ clock: 0, cactus: 0, lamp: 0 })
+  const [musicOn, setMusicOn] = useState(false)
+  const [musicStarted, setMusicStarted] = useState(false)
+  const [calMonth, setCalMonth] = useState(() => {
+    const t = todayWIB()
+    return new Date(t.getFullYear(), t.getMonth(), 1)
+  })
+  const [picked, setPicked] = useState<string | null>(null)
+  const events = useEvents()
+  const owner = useMemo(isOwner, [])
+  const [webgl] = useState(hasWebGL)
+  const lite = useMemo(() => innerWidth < 760 || (navigator.hardwareConcurrency ?? 8) <= 4, [])
+  const started = useRef(false)
+
+  useEffect(() => music.subscribe(() => setMusicOn(music.playing)), [])
+
+  // scroll halaman → kamera bergerak mengikuti cerita
+  useEffect(() => {
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - innerHeight
+      progress.current = max > 0 ? scrollY / max : 0
+      setScrolled(progress.current)
+    }
+    // reload selalu mulai dari awal (animasi pembukaan), kecuali balik dari halaman proyek
+    try {
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+      if (sessionStorage.getItem('desk-return') === 'top') {
+        sessionStorage.removeItem('desk-return')
+        requestAnimationFrame(() => scrollTo(0, document.documentElement.scrollHeight))
+      } else scrollTo(0, 0)
+    } catch {
+      /* abaikan */
+    }
+    onScroll()
+    addEventListener('scroll', onScroll, { passive: true })
+    addEventListener('resize', onScroll)
+    return () => {
+      removeEventListener('scroll', onScroll)
+      removeEventListener('resize', onScroll)
+    }
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.desk = night ? 'night' : 'day'
+  }, [night])
+
+  // Saat benda di-zoom: halaman tidak ikut ter-scroll (kamera diam).
+  // Scroll diteruskan ke layar yang sedang dibuka (MacBook, iPad, iPhone).
+  useEffect(() => {
+    if (!focus) return
+    const root = document.documentElement
+    const prev = root.style.overflow
+    root.style.overflow = 'hidden'
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const box = document.querySelector<HTMLElement>('.desk-stage [data-scroll], .desk-stage .scr-scroll')
+      box?.scrollBy({ top: e.deltaY, behavior: 'auto' })
+    }
+    addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      root.style.overflow = prev
+      removeEventListener('wheel', onWheel)
+    }
+  }, [focus])
+
+  // suara baru boleh jalan setelah interaksi pertama pengunjung.
+  // Dipasang di banyak jenis event (Safari butuh click/touchend), dan terus dicoba
+  // sampai audionya benar-benar jalan.
+  useEffect(() => {
+    // dipasang selamanya: tiap klik/tombol membangunkan suara yang dibekukan browser
+    const evs = ['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'] as const
+    const wake = () => {
+      if (unlockAudio()) started.current = true
+      music.wake()
+    }
+    evs.forEach((ev) => addEventListener(ev, wake, true))
+    document.addEventListener('visibilitychange', wakeOnVisible)
+    // suara pembuka; kalau browser memblokir, ia diputar saat klik pertama
+    const t = setTimeout(playIntro, 400)
+    return () => {
+      clearTimeout(t)
+      evs.forEach((ev) => removeEventListener(ev, wake, true))
+      document.removeEventListener('visibilitychange', wakeOnVisible)
+    }
+  }, [])
+
+  const exit = useCallback(() => {
+    sfx.close()
+    setFocus(null)
+    setTool(null)
+    setPicked(null)
+    setHovered(null)
+    document.body.style.cursor = ''
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (about) setAbout(false)
+      else if (tool) setTool(null)
+      else if (focus) exit()
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [about, tool, focus, exit])
+
+  const select = useCallback(
+    (k: ObjKey) => {
+      setHovered(null)
+      document.body.style.cursor = ''
+      if (k === 'lamp') {
+        sfx.lamp(!night)
+        setShake((s) => ({ ...s, lamp: performance.now() }))
+        setNight((n) => !n)
+        return
+      }
+      if (k === 'clock') {
+        sfx.alarm()
+        navigator.vibrate?.([70, 60, 70, 180, 70, 60, 70])
+        setShake((s) => ({ ...s, clock: performance.now() }))
+        return
+      }
+      if (k === 'cactus') {
+        sfx.pop()
+        setShake((s) => ({ ...s, cactus: performance.now() }))
+        return
+      }
+      if (k === 'idcard') return
+      if (k === 'airpods') {
+        // klik lagi = jeda musik & tutup case
+        if (music.playing) {
+          sfx.close()
+          music.pause()
+          return
+        }
+        sfx.open()
+        music.play()
+        setMusicStarted(true)
+        if (!webgl) return
+        setFocus('airpods')
+        setTimeout(() => setFocus((f) => (f === 'airpods' ? null : f)), reduced ? 0 : 1900)
+        return
+      }
+      if (isTool(k)) {
+        sfx.click()
+        setTool((t) => (t === k ? null : k))
+        setFocus('notebook')
+        return
+      }
+      if (k === 'laptop' && (!webgl || innerWidth < innerHeight)) {
+        sfx.open()
+        setAbout(true)
+        return
+      }
+      if (!webgl) {
+        if (k === 'ipad') navigate('/projects')
+        if (k === 'cv') open(profile.cvUrl, '_blank')
+        if (k === 'phone') open(profile.contacts.find((c) => c.label === 'WhatsApp')?.url, '_blank')
+        return
+      }
+      if (k === 'cv') sfx.paper()
+      else sfx.open()
+      if (k !== 'notebook') setTool(null)
+      setPicked(null)
+      setFocus(k)
+    },
+    [reduced, webgl, night],
+  )
+
+  const live = focus && LIVE.includes(focus) ? focus : null
+  const beatOpacity = (at: number) => (focus ? 0 : Math.max(0, 1 - Math.abs(scrolled - at) / (STEP * 0.45)))
+
+  return (
+    <div className={`desk-app${focus ? ' is-focus' : ''}${tool ? ' is-drawing' : ''}`}>
+      <h1 className="sr-only">Ela — web developer & graphic designer. An interactive studio-desk portfolio.</h1>
+
+      <div
+        className="desk-stage"
+        aria-hidden={about ? true : undefined}
+        onPointerDown={(e) => {
+          if (innerWidth < innerHeight && !focus) drag.current = { x: e.clientX, start: pan.current }
+        }}
+        onPointerMove={(e) => {
+          if (!drag.current) return
+          const dx = e.clientX - drag.current.x
+          pan.current = Math.max(-42, Math.min(42, drag.current.start - dx * 0.18))
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+      >
+        {webgl ? (
+          <Canvas
+            shadows="soft"
+            dpr={lite ? [1, 1.5] : [1, 2]}
+            camera={{ fov: FOV, near: 1, far: 3000, position: POSE_FRONT.pos }}
+            gl={{ antialias: false, powerPreference: 'high-performance' }}
+            onPointerMissed={() => {
+              setHovered(null)
+              if (focus) exit()
+            }}
+          >
+            <color attach="background" args={[night ? '#141820' : '#E9E3D8']} />
+            <fog attach="fog" args={[night ? '#141820' : '#E9E3D8', 280, 760]} />
+            <Suspense fallback={null}>
+              <Desk3D
+                progress={progress}
+                pan={pan}
+                musicOn={musicOn}
+                focus={focus}
+                night={night}
+                reduced={reduced}
+                lite={lite}
+                hovered={hovered}
+                setHovered={setHovered}
+                onSelect={select}
+                shake={shake}
+                live={live}
+                onExit={exit}
+                onGo={(k) => {
+                  setFocus(null)
+                  setTimeout(() => select(k), 60)
+                }}
+                tool={tool}
+                clearInk={0}
+                calMonth={calMonth}
+                events={events}
+                onPickDate={(d) => {
+                  sfx.click()
+                  setPicked(d)
+                }}
+              />
+            </Suspense>
+          </Canvas>
+        ) : (
+          <div className="desk-fallback">
+            <p>This browser can't show the 3D desk yet. Use the menu above to explore my work.</p>
+          </div>
+        )}
+      </div>
+
+      {/* teks cerita */}
+      <div className="desk-story" aria-hidden={focus ? true : undefined}>
+        {BEATS.map((b, i) => {
+          const o = beatOpacity(i * STEP)
+          // pembuka: tanpa teks besar biar meja kelihatan utuh, cuma ajakan scroll kecil di bawah
+          if (i === 0)
+            return (
+              <section key={i} className="desk-intro-cue" style={{ opacity: o, visibility: o > 0.01 ? 'visible' : 'hidden' }}>
+                <h2 className="sr-only">{b.big}</h2>
+                <p className="sr-only">{b.small}</p>
+                <span className="desk-scrollcue"><i className="desk-mouse" aria-hidden="true" />Scroll to explore</span>
+              </section>
+            )
+          return (
+            <section key={i} className={`desk-beat ${b.side}`} style={{ opacity: o, transform: `translateY(${(1 - o) * 18}px)`, visibility: o > 0.01 ? 'visible' : 'hidden' }}>
+              {b.tag && <span className="desk-beat-tag">{b.tag}</span>}
+              <h2>{b.big}</h2>
+              <p>{b.small}</p>
+              {b.k && b.cta && (
+                <button className="desk-beat-cta" tabIndex={o > 0.5 ? 0 : -1} onClick={() => select(b.k!)}>
+                  {b.cta} <span aria-hidden="true">→</span>
+                </button>
+              )}
+            </section>
+          )
+        })}
+      </div>
+
+      <header className={`desk-top${focus ? ' hide' : ''}${night ? ' night' : ''}`}>
+        <nav aria-label="Isi meja" className="desk-nav">
+          {(['laptop', 'ipad', 'cv', 'phone'] as const).map((k) => (
+            <button key={k} onClick={() => select(k)}>
+              {{ laptop: 'About', ipad: 'Projects', cv: 'Resume', phone: 'Contact' }[k]}
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      {/* penutup: latar blur + sapaan + sosmed + kembali ke awal */}
+      <Outro show={scrolled > 0.93 && !focus} onTop={() => backToStart(reduced)} />
+
+
+      {/* kalender: ganti bulan + info tanggal */}
+      {focus === 'calendar' && (
+        <CalendarDock
+          month={calMonth}
+          setMonth={(m) => {
+            sfx.page()
+            setPicked(null)
+            setCalMonth(m)
+          }}
+          picked={picked}
+          owner={owner}
+        />
+      )}
+
+      <nav className="sr-only" aria-label="Everything on the desk">
+        {(Object.keys(LABEL) as ObjKey[]).filter((k) => k !== 'idcard').map((k) => (
+          <button key={k} onClick={() => select(k)}>{LABEL[k]}</button>
+        ))}
+      </nav>
+
+      {about && <AboutPanel onClose={() => setAbout(false)} />}
+      {musicStarted && !live && <MusicDock />}
+
+      <div className="desk-hint swipe hide">← drag the desk →</div>
+      <div className="desk-scroll-space" aria-hidden="true" />
+    </div>
+  )
+}
+
+/**
+ * Kembali ke awal tanpa melewati semua bab: layar memudar sebentar, halaman
+ * langsung ke atas, lalu pembukaan diputar ulang seperti saat web pertama dibuka.
+ */
+function backToStart(reduced: boolean) {
+  if (reduced) {
+    scrollTo({ top: 0, behavior: 'instant' })
+    return
+  }
+  const veil = document.createElement('div')
+  veil.className = 'desk-veil'
+  document.body.appendChild(veil)
+  requestAnimationFrame(() => veil.classList.add('on'))
+  setTimeout(() => {
+    scrollTo({ top: 0, behavior: 'instant' })
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        dispatchEvent(new Event('desk:intro'))
+        replayIntro()
+        veil.classList.remove('on')
+        setTimeout(() => veil.remove(), 900)
+      }),
+    )
+  }, 420)
+}
+
+const SOCIAL: { label: string; key: string }[] = [
+  { label: 'Email', key: 'gmail' },
+  { label: 'WhatsApp', key: 'whatsapp' },
+  { label: 'LinkedIn', key: 'linkedin' },
+  { label: 'GitHub', key: 'github' },
+  { label: 'Instagram', key: 'instagram' },
+  { label: 'TikTok', key: 'tiktok' },
+]
+
+function SocialIcon({ k }: { k: string }) {
+  const icon = (brandIcons as Record<string, { path: string }>)[k]
+  if (icon) return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon.path} /></svg>
+  // LinkedIn: logo "in" sederhana
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.5h4V21H3zM9.5 9.5h3.8v1.6h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1V21h-4v-5.1c0-1.22-.02-2.78-1.7-2.78-1.7 0-1.96 1.33-1.96 2.7V21h-4z" />
+    </svg>
+  )
+}
+
+/** Bagian penutup di akhir scroll: latar diburamkan, ucapan terima kasih, sosmed, kembali ke awal. */
+function Outro({ show, onTop }: { show: boolean; onTop: () => void }) {
+  return (
+    <section className={`desk-outro${show ? ' on' : ''}`} aria-hidden={!show}>
+      <div className="desk-outro-in">
+        <p className="desk-outro-eyebrow">Thanks for stopping by</p>
+        <h2>Let&apos;s make something <em>together.</em></h2>
+        <p className="desk-outro-sub">Open for freelance web &amp; design work. Say hi anywhere.</p>
+        <ul className="desk-outro-social">
+          {SOCIAL.map((s) => {
+            const c = profile.contacts.find((x) => x.label === s.label)
+            if (!c) return null
+            return (
+              <li key={s.label}>
+                <a href={c.url} target={c.url.startsWith('mailto:') ? undefined : '_blank'} rel="noopener noreferrer" tabIndex={show ? 0 : -1} aria-label={`${s.label}: ${c.value}`}>
+                  <SocialIcon k={s.key} />
+                  <span>{s.label}</span>
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+        <button className="desk-totop" tabIndex={show ? 0 : -1} onClick={onTop}>
+          <span aria-hidden="true">↑</span> Back to the start
+        </button>
+        <p className="desk-outro-foot">© {new Date().getFullYear()} Nur Laela Khusniarti · Purwokerto, Indonesia</p>
+      </div>
+    </section>
+  )
+}
+
+function CalendarDock({ month, setMonth, picked, owner }: { month: Date; setMonth: (d: Date) => void; picked: string | null; owner: boolean }) {
+  const events = useEvents()
+  const [title, setTitle] = useState('')
+  const [kind, setKind] = useState<'deadline' | 'jadwal'>('deadline')
+  const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`
+  const inMonth = events.filter((e) => e.date.startsWith(monthKey))
+  const day = picked ? events.filter((e) => e.date === picked) : []
+  const label = picked ? new Date(picked + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
+  return (
+    <div className="desk-dock cal">
+      <div className="cal-nav">
+        <button className="cal-arrow" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Previous month">←</button>
+        <b>{month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b>
+        <button className="cal-arrow" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Next month">→</button>
+      </div>
+      {picked ? (
+        <div className="cal-day">
+          <b>{label}</b>
+          {day.length ? (
+            <ul>
+              {day.map((e) => (
+                <li key={e.id} className={e.kind}>
+                  {owner ? e.title : e.kind === 'deadline' ? 'Ela has a deadline' : 'Ela has something on'}
+                  {owner && <button onClick={() => removeEvent(e.id)} aria-label={`Delete ${e.title}`}>×</button>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="desk-dock-hint">nothing here, Ela's free 🙂</span>
+          )}
+          {owner && (
+            <form
+              className="cal-add"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (!title.trim()) return
+                addEvent({ date: picked, title: title.trim(), kind })
+                setTitle('')
+              }}
+            >
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="deadline / event…" aria-label="Event title" />
+              <select value={kind} onChange={(e) => setKind(e.target.value as 'deadline' | 'jadwal')} aria-label="Type">
+                <option value="deadline">Deadline</option>
+                <option value="jadwal">Event</option>
+              </select>
+              <button className="cal-plus" type="submit">Add</button>
+            </form>
+          )}
+        </div>
+      ) : (
+        <span className="desk-dock-hint">{inMonth.length ? `${inMonth.length} this month · ` : ''}Click a date to see the schedule</span>
+      )}
+    </div>
+  )
+}
