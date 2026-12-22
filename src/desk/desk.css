@@ -996,3 +996,6 @@ a.desk-btn { display: inline-flex; align-items: center; text-decoration: none; }
   .desk-intro-cue { bottom: 10px; }
   .desk-intro-cue svg { width: 26px; height: auto; }
 }
+
+.desk-outro-credit { margin: 6px 0 0; font: 400 10px Manrope, sans-serif; letter-spacing: 0.04em; color: rgba(255, 255, 255, 0.45); }
+.desk-outro-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

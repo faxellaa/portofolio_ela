@@ -535,6 +535,10 @@ function Outro({ show, onTop }: { show: boolean; onTop: () => void }) {
           Back to the start
         </button>
         <p className="desk-outro-foot">© {new Date().getFullYear()} Nur Laela Khusniarti · Purwokerto, Indonesia</p>
+        <p className="desk-outro-credit">
+          Pour sound: “Water Glass Pour” by{' '}
+          <a href="https://budgetpixel.com/sfx/water-glass-pour-10ccbe19" target="_blank" rel="noreferrer">BudgetPixel AI</a>, CC BY 4.0
+        </p>
       </div>
     </section>
   )

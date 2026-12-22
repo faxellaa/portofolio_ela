@@ -191,6 +191,7 @@ function prewarm(c: AudioContext) {
     ['switch-false', (sr) => renderSwitch(sr, false)],
     ['clack', renderClack],
   ]
+  loadSample(c, 'tuang')
   let i = 0
   const next = () => {
     if (i >= jobs.length * 2) return
@@ -223,6 +224,24 @@ function playData(make: (sr: number) => Float32Array, vol: number, key?: string)
  * yang dipakai; kalau tidak ada, pakai suara sintetis di atas.
  */
 const samples: Record<string, AudioBuffer | null | 'loading'> = {}
+/** volume rata-rata (RMS) tiap rekaman, supaya keras-pelannya setara dengan suara lain */
+const sampleGain: Record<string, number> = {}
+function loadSample(c: AudioContext, name: string) {
+  if (samples[name] !== undefined) return
+  samples[name] = 'loading'
+  fetch(`/sfx/${name}.mp3`)
+    .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('audio') ? r.arrayBuffer() : Promise.reject()))
+    .then((b) => c.decodeAudioData(b))
+    .then((buf) => {
+      const d = buf.getChannelData(0)
+      let sum = 0
+      for (let i = 0; i < d.length; i += 4) sum += d[i] * d[i]
+      const rms = Math.sqrt(sum / (d.length / 4)) || 0.1
+      sampleGain[name] = Math.min(1.5, 0.16 / rms)
+      samples[name] = buf
+    })
+    .catch(() => (samples[name] = null))
+}
 function sample(name: string, fallback: () => void) {
   const c = audio()
   if (!c || !master || !enabled) return
@@ -249,6 +268,31 @@ function sample(name: string, fallback: () => void) {
 export function startPour(kind: 'water' | 'thick' | 'milk'): () => void {
   const c = audio()
   if (!c || !master || !enabled) return () => {}
+  // rekaman asli tuang air ke gelas (public/sfx/tuang.mp3) kalau ada
+  const rec = samples['tuang']
+  if (rec && rec !== 'loading') {
+    const src = c.createBufferSource()
+    src.buffer = rec
+    // matcha kental & susu sedikit lebih rendah/berat dari air
+    src.playbackRate.value = (kind === 'water' ? 1 : kind === 'milk' ? 0.93 : 0.84) * (0.98 + Math.random() * 0.04)
+    src.loop = true
+    src.loopStart = Math.min(0.6, rec.duration * 0.15)
+    src.loopEnd = rec.duration * 0.85
+    const g = c.createGain()
+    const vol = (sampleGain['tuang'] ?? 1) * (kind === 'thick' ? 0.85 : 1)
+    g.gain.setValueAtTime(0.0001, c.currentTime)
+    g.gain.exponentialRampToValueAtTime(vol, c.currentTime + 0.06)
+    src.connect(g).connect(master)
+    src.start(c.currentTime, Math.min(0.15, rec.duration * 0.05))
+    return () => {
+      const t = c.currentTime
+      g.gain.cancelScheduledValues(t)
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22)
+      src.stop(t + 0.3)
+    }
+  }
+  loadSample(c, 'tuang')
   /*
    * Suara cairan dituang ke gelas (bukan desis hujan):
    * - aliran: desis lembut yang disaring sempit & beresonansi seperti rongga gelas,
