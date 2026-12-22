@@ -69,10 +69,9 @@ export const MAC_ICONS: Record<'apple' | 'cloud' | 'battery' | 'wifi' | 'control
     w: 19,
     h: 17,
     parts: [
-      // atas: kapsul bergaris dengan tombol kecil di kiri
-      { d: `${rr(0.9, 0.9, 17.2, 6.8, 3.4)}${rr(2.4, 2.4, 6, 3.8, 1.9)}`, fill: 'none', stroke: W, sw: 1.4 },
-      // bawah: kapsul penuh dengan tombol berlubang di kanan
-      { d: `${rr(0.2, 9.3, 18.6, 7.5, 3.75)}${rr(10.6, 11.1, 6.4, 3.9, 1.95)}`, fill: W, rule: 'evenodd' },
+      // dua kapsul putih penuh berukuran sama: tombol (lubang) atas di kiri, bawah di kanan
+      { d: `${rr(0.3, 0.4, 18.4, 7.4, 3.7)}${rr(2.1, 2.2, 6.4, 3.8, 1.9)}`, fill: W, rule: 'evenodd' },
+      { d: `${rr(0.3, 9.2, 18.4, 7.4, 3.7)}${rr(10.5, 11, 6.4, 3.8, 1.9)}`, fill: W, rule: 'evenodd' },
     ],
   },
 }
