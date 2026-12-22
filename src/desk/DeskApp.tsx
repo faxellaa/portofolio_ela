@@ -380,6 +380,7 @@ export default function DeskApp() {
       </header>
 
       {AUDIO_DEBUG && <AudioDebug />}
+      <RotateHint />
       {/* penutup: latar blur + sapaan + sosmed + kembali ke awal */}
       <Outro show={scrolled > 0.93 && !focus} onTop={() => backToStart(reduced)} />
 
@@ -509,6 +510,20 @@ function AudioDebug() {
       {dbg.lines.map((l, i) => (
         <div key={i}>{l}</div>
       ))}
+    </div>
+  )
+}
+
+/** Di HP posisi tegak: minta diputar ke mode landscape supaya meja tampil penuh seperti di laptop. */
+function RotateHint() {
+  return (
+    <div className="desk-rotate" role="dialog" aria-modal="true" aria-label="Rotate your phone">
+      <svg className="desk-rotate-phone" viewBox="0 0 64 64" width="72" height="72" aria-hidden="true">
+        <rect x="20" y="8" width="24" height="48" rx="5" fill="none" stroke="currentColor" strokeWidth="2.4" />
+        <rect x="28" y="12" width="8" height="2.6" rx="1.3" fill="currentColor" />
+      </svg>
+      <p className="desk-rotate-title">Rotate your phone</p>
+      <p className="desk-rotate-sub">This desk is best explored in landscape.</p>
     </div>
   )
 }

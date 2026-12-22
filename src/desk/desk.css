@@ -956,3 +956,43 @@ a.desk-btn { display: inline-flex; align-items: center; text-decoration: none; }
 @media (max-width: 640px) {
   .desk-app .desk-music, .desk-app:has(.desk-dl) .desk-music, .is-focus .desk-music { left: 14px; right: auto; top: auto; bottom: 80px; }
 }
+
+/* HP dalam posisi tegak: tampilkan ajakan memutar ke landscape */
+.desk-rotate { display: none; }
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  .desk-rotate {
+    position: fixed; inset: 0; z-index: 200; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 32px;
+    background: rgba(12, 16, 26, 0.92); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    color: #fff; text-align: center; font-family: Manrope, sans-serif;
+  }
+  .desk-rotate-phone { margin-bottom: 10px; animation: desk-rotate 2.6s cubic-bezier(0.6, 0, 0.3, 1) infinite; }
+  .desk-rotate-title { margin: 0; font: 600 15px Manrope, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; }
+  .desk-rotate-sub { margin: 0; font: 400 14px/1.5 Manrope, sans-serif; color: rgba(255, 255, 255, 0.7); }
+  html:has(.desk-rotate) { overflow: hidden; }
+  html:has(.desk-rotate) body { overflow: hidden; }
+}
+@keyframes desk-rotate { 0%, 15% { transform: rotate(0deg); } 45%, 70% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { .desk-rotate-phone { animation: none; transform: rotate(-90deg); } }
+
+/* HP landscape (layar pendek): teks bab, menu & pemutar musik diperkecil supaya meja tetap lega */
+@media (orientation: landscape) and (max-height: 500px) {
+  .desk-beat { bottom: 9vh; max-width: min(380px, 46vw); }
+  .desk-beat.left { left: max(20px, env(safe-area-inset-left)); }
+  .desk-beat.right { right: max(20px, env(safe-area-inset-right)); }
+  .desk-beat h2 { font-size: clamp(24px, 8vh, 34px); margin-bottom: 6px; }
+  .desk-beat.hero { top: 18vh; }
+  .desk-beat.hero h2 { font-size: clamp(34px, 12vh, 52px); }
+  .desk-beat p { font-size: 13px; line-height: 1.45; }
+  .desk-beat-tag { font-size: 10px; margin-bottom: 6px; }
+  .desk-beat-cta, .desk-beat-cta.ghost2 { margin-top: 10px; font-size: 11px; }
+  .desk-story::before {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 70vh; pointer-events: none;
+    background: linear-gradient(to top, rgba(10, 14, 28, 0.6), rgba(10, 14, 28, 0.3) 50%, rgba(10, 14, 28, 0));
+    opacity: var(--scrim, 0); transition: opacity 0.2s linear;
+  }
+  .desk-top { padding-left: max(20px, env(safe-area-inset-left)); }
+  .desk-app .desk-music, .desk-app:has(.desk-dl) .desk-music, .is-focus .desk-music { left: max(18px, env(safe-area-inset-left)); bottom: 12px; }
+  .desk-music-title b { max-width: 140px; }
+  .desk-intro-cue { bottom: 10px; }
+  .desk-intro-cue svg { width: 26px; height: auto; }
+}
