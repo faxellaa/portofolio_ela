@@ -249,40 +249,95 @@ function sample(name: string, fallback: () => void) {
 export function startPour(kind: 'water' | 'thick' | 'milk'): () => void {
   const c = audio()
   if (!c || !master || !enabled) return () => {}
-  const len = c.sampleRate * 2
-  const buf = c.createBuffer(1, len, c.sampleRate)
+  /*
+   * Suara cairan dituang ke gelas (bukan desis hujan):
+   * - aliran: desis lembut yang disaring sempit & beresonansi seperti rongga gelas,
+   *   nadanya naik terus karena ruang udara di gelas makin pendek saat terisi;
+   * - gelembung: "plup" kecil (sinus yang nadanya naik cepat) muncul acak di permukaan.
+   */
+  const sr = c.sampleRate
+  const len = Math.floor(sr * 3)
+  const buf = c.createBuffer(1, len, sr)
   const d = buf.getChannelData(0)
+  const thick = kind === 'thick'
+  const base = kind === 'water' ? 1 : kind === 'milk' ? 0.85 : 0.7
   let lp = 0
+  let lp2 = 0
   for (let i = 0; i < len; i++) {
-    lp += 0.25 * (Math.random() * 2 - 1 - lp)
-    // gelembung kecil acak
-    const bubble = Math.random() < 0.0009 ? 1 : 0
-    d[i] = lp * 0.6 + bubble * (Math.random() * 2 - 1)
+    // desis aliran yang lembut (dua kali disaring supaya tidak "kresek")
+    lp += 0.18 * (Math.random() * 2 - 1 - lp)
+    lp2 += 0.35 * (lp - lp2)
+    d[i] = lp2 * 0.55
+  }
+  // gelembung: 25–40 per detik, tiap gelembung 15–45 ms
+  const rate = thick ? 18 : 34
+  const n = Math.floor(rate * 3)
+  for (let k = 0; k < n; k++) {
+    const at = Math.floor(Math.random() * (len - sr * 0.06))
+    const dur = (0.015 + Math.random() * 0.03) * (thick ? 1.6 : 1)
+    const f0 = (380 + Math.random() * 900) * base
+    const amp = (0.18 + Math.random() * 0.35) * (thick ? 1.3 : 1)
+    const m = Math.floor(dur * sr)
+    let ph = 0
+    for (let j = 0; j < m; j++) {
+      const t = j / sr
+      const f = f0 * (1 + 4.5 * (t / dur)) // nada gelembung naik cepat
+      ph += (2 * Math.PI * f) / sr
+      const env = Math.exp(-t / (dur * 0.35)) * Math.min(1, j / (sr * 0.0015))
+      d[at + j] += Math.sin(ph) * env * amp
+    }
   }
   const s = c.createBufferSource()
   s.buffer = buf
   s.loop = true
-  const bp = c.createBiquadFilter()
-  bp.type = 'bandpass'
-  bp.frequency.value = kind === 'water' ? 1400 : kind === 'milk' ? 900 : 650
-  bp.Q.value = 0.9
+  // resonansi rongga gelas: naik dari nada rendah ke tinggi selama dituang
+  const res = c.createBiquadFilter()
+  res.type = 'peaking'
+  res.Q.value = 4
+  res.gain.value = 9
+  const f1 = (thick ? 520 : 700) * base
+  res.frequency.setValueAtTime(f1, c.currentTime)
+  res.frequency.exponentialRampToValueAtTime(f1 * 2.4, c.currentTime + 1.6)
+  const hp = c.createBiquadFilter()
+  hp.type = 'highpass'
+  hp.frequency.value = 180
+  const lpF = c.createBiquadFilter()
+  lpF.type = 'lowpass'
+  lpF.frequency.value = thick ? 2600 : 4200
   const g = c.createGain()
   g.gain.setValueAtTime(0.0001, c.currentTime)
-  g.gain.exponentialRampToValueAtTime(kind === 'water' ? 0.5 : 0.4, c.currentTime + 0.12)
-  // nada naik pelan seiring gelas makin penuh
-  bp.frequency.linearRampToValueAtTime(bp.frequency.value * 1.6, c.currentTime + 2.5)
-  s.connect(bp).connect(g).connect(master)
+  g.gain.exponentialRampToValueAtTime(thick ? 0.42 : 0.38, c.currentTime + 0.08)
+  s.connect(hp).connect(res).connect(lpF).connect(g).connect(master)
   s.start()
   return () => {
     const t = c.currentTime
     g.gain.cancelScheduledValues(t)
-    g.gain.setValueAtTime(g.gain.value, t)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15)
-    s.stop(t + 0.2)
+    g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
+    s.stop(t + 0.25)
+    // tetes terakhir
+    setTimeout(() => sfx.drip(), 120)
   }
 }
 
 export const sfx = {
+  /** satu tetes kecil jatuh ke permukaan minuman */
+  drip: () => {
+    const c = audio()
+    if (!c || !master || !enabled) return
+    const o = c.createOscillator()
+    const g = c.createGain()
+    const t = c.currentTime
+    o.type = 'sine'
+    o.frequency.setValueAtTime(900, t)
+    o.frequency.exponentialRampToValueAtTime(2200, t + 0.05)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.004)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07)
+    o.connect(g).connect(master)
+    o.start(t)
+    o.stop(t + 0.08)
+  },
   /** seruput "sluurp" */
   sip: () => {
     const c = audio()

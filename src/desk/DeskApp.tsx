@@ -127,9 +127,56 @@ export default function DeskApp() {
       box?.scrollBy({ top: e.deltaY, behavior: 'auto' })
     }
     addEventListener('wheel', onWheel, { passive: false })
+    // Layar sentuh (iPad/iPhone): Safari tidak bisa menggulir isi layar yang dimiringkan 3D,
+    // jadi geseran jari di atas layar perangkat digulir sendiri (plus luncuran setelah dilepas).
+    let drag: { el: HTMLElement; y: number; k: number; v: number; t: number } | null = null
+    let glide = 0
+    const SEL = '[data-scroll], .scr-scroll'
+    const onStart = (e: TouchEvent) => {
+      cancelAnimationFrame(glide)
+      const t = e.target as Element | null
+      if (e.touches.length !== 1 || !t?.closest || t.closest('.idc-hold')) return
+      const el = t.closest<HTMLElement>(SEL)
+      if (!el || !el.closest('.desk-stage')) return
+      const r = el.getBoundingClientRect()
+      drag = { el, y: e.touches[0].clientY, k: el.clientHeight / Math.max(1, r.height), v: 0, t: performance.now() }
+    }
+    const onMove = (e: TouchEvent) => {
+      if (!drag) return
+      e.preventDefault()
+      const y = e.touches[0].clientY
+      const dy = (drag.y - y) * drag.k
+      const now = performance.now()
+      drag.v = dy / Math.max(1, now - drag.t)
+      drag.t = now
+      drag.y = y
+      drag.el.scrollBy({ top: dy, behavior: 'instant' as ScrollBehavior })
+    }
+    const onEnd = () => {
+      if (!drag) return
+      const { el } = drag
+      let v = drag.v * 16
+      drag = null
+      const step = () => {
+        if (Math.abs(v) < 0.4) return
+        el.scrollBy({ top: v, behavior: 'instant' as ScrollBehavior })
+        v *= 0.94
+        glide = requestAnimationFrame(step)
+      }
+      glide = requestAnimationFrame(step)
+    }
+    addEventListener('touchstart', onStart, { passive: true, capture: true })
+    addEventListener('touchmove', onMove, { passive: false, capture: true })
+    addEventListener('touchend', onEnd, { capture: true })
+    addEventListener('touchcancel', onEnd, { capture: true })
     return () => {
       root.style.overflow = prev
       removeEventListener('wheel', onWheel)
+      cancelAnimationFrame(glide)
+      removeEventListener('touchstart', onStart, { capture: true })
+      removeEventListener('touchmove', onMove, { capture: true })
+      removeEventListener('touchend', onEnd, { capture: true })
+      removeEventListener('touchcancel', onEnd, { capture: true })
     }
   }, [focus])
 
@@ -285,7 +332,7 @@ export default function DeskApp() {
         {webgl ? (
           <Canvas
             shadows="soft"
-            dpr={lite ? [1, 1.5] : [1, 2]}
+            dpr={[1, 2]}
             camera={{ fov: FOV, near: 1, far: 3000, position: POSE_FRONT.pos }}
             gl={{ antialias: false, powerPreference: 'high-performance' }}
             onPointerMissed={() => {

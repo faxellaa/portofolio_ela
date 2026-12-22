@@ -44,7 +44,7 @@ function useCvPages() {
     return ['/cv/hal-1.jpg', '/cv/hal-2.jpg'].map((src) => {
       const t = l.load(src)
       t.colorSpace = THREE.SRGBColorSpace
-      t.anisotropy = 8
+      t.anisotropy = 16
       return t
     })
   }, [])
