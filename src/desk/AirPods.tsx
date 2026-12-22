@@ -6,7 +6,7 @@ import { OBJ } from './scene'
 
 const deg = THREE.MathUtils.degToRad
 // ukuran case AirPods asli: 4,43 × 5,35 × 2,13 cm (lebar × tinggi × tebal)
-const W = 4.43
+const W = 5.05
 const H = 5.35
 const D = 2.13
 const BODY = 3.55
@@ -221,7 +221,7 @@ export function AirPods({ open, reduced }: { open: boolean; reduced: boolean }) 
         </mesh>
         {/* dua lubang earbud */}
         {[-1, 1].map((k) => (
-          <group key={k} position={[k * 1.02, BODY + 0.002, 0.05]} rotation={[-Math.PI / 2, 0, 0]}>
+          <group key={k} position={[k * 1.14, BODY + 0.002, 0.05]} rotation={[-Math.PI / 2, 0, 0]}>
             <mesh scale={[1, 0.62, 1]}>
               <circleGeometry args={[0.62, 28]} />
               <meshStandardMaterial color="#BDBEBB" roughness={0.5} />
@@ -229,8 +229,8 @@ export function AirPods({ open, reduced }: { open: boolean; reduced: boolean }) 
           </group>
         ))}
         {/* earbud di dalam case */}
-        <BudInCase x={-1.02} side={-1} />
-        <BudInCase x={1.02} side={1} />
+        <BudInCase x={-1.14} side={-1} />
+        <BudInCase x={1.14} side={1} />
         {/* lampu status di depan */}
         <mesh position={[0, BODY * 0.52, D / 2 - 0.02]}>
           <circleGeometry args={[0.07, 12]} />

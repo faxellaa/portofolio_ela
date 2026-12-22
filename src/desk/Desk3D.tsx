@@ -261,23 +261,71 @@ function useMacScreen() {
       g.scale(1.15, 1.15)
       g.fill(new Path2D('M11.2 8.5c0-1.5 1.2-2.2 1.3-2.3-.7-1-1.8-1.2-2.2-1.2-.9-.1-1.8.6-2.3.6s-1.2-.5-2-.5C4.9 5.1 3.9 5.7 3.4 6.7c-1.1 1.9-.3 4.7.8 6.2.5.7 1.1 1.6 1.9 1.5.8 0 1-.5 2-.5s1.2.5 2 .5c.8 0 1.3-.8 1.8-1.5.6-.8.8-1.6.8-1.6s-1.5-.6-1.5-2.3zM9.8 4c.4-.5.7-1.2.6-1.9-.6 0-1.3.4-1.8.9-.4.4-.7 1.1-.6 1.8.7.1 1.3-.3 1.8-.8z'))
       g.restore()
-      g.font = '700 14px -apple-system, Manrope, sans-serif'
-      g.fillText('Safari', 48, 21)
-      g.font = '500 14px -apple-system, Manrope, sans-serif'
-      let mx = 108
+      g.font = '700 13.5px -apple-system, Manrope, sans-serif'
+      g.fillText('Safari', 46, 21)
+      g.font = '500 13.5px -apple-system, Manrope, sans-serif'
+      let mx = 46 + g.measureText('Safari').width + 22
       for (const m of ['File', 'Edit', 'View', 'History', 'Bookmarks', 'Window', 'Help']) {
         g.fillText(m, mx, 21)
-        mx += g.measureText(m).width + 20
+        mx += g.measureText(m).width + 17
       }
-      g.textAlign = 'right'
+      // sisi kanan bar menu: cuaca · baterai · wifi · control center · tanggal (seperti macOS)
       const p = Object.fromEntries(
         new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' })
           .formatToParts(new Date())
           .map((x) => [x.type, x.value]),
       )
-      g.fillText(`${p.weekday} ${p.day} ${p.month} ${p.hour}.${p.minute}`, w - 18, 21)
-      g.fillText('24°C', w - 250, 21)
+      const date = `${p.weekday} ${p.day} ${p.month} ${p.hour}.${p.minute}`
+      g.textAlign = 'right'
+      g.fillText(date, w - 18, 21)
       g.textAlign = 'left'
+      g.strokeStyle = '#fff'
+      g.lineCap = 'round'
+      g.lineJoin = 'round'
+      let rx = w - 18 - g.measureText(date).width - 22
+      // control center: dua kapsul dengan titik
+      g.lineWidth = 1.4
+      roundRect(g, rx - 16, 9, 16, 5.5, 2.75)
+      g.stroke()
+      roundRect(g, rx - 16, 16.5, 16, 5.5, 2.75)
+      g.stroke()
+      g.beginPath()
+      g.arc(rx - 12.5, 11.75, 1.6, 0, Math.PI * 2)
+      g.arc(rx - 3.5, 19.25, 1.6, 0, Math.PI * 2)
+      g.fill()
+      rx -= 16 + 20
+      // wifi: tiga busur
+      g.lineWidth = 1.9
+      for (const [rr, op] of [[11, 1], [7.2, 1], [3.4, 1]] as const) {
+        g.globalAlpha = op
+        g.beginPath()
+        g.arc(rx - 8, 23, rr, -Math.PI * 0.76, -Math.PI * 0.24)
+        g.stroke()
+      }
+      g.beginPath()
+      g.arc(rx - 8, 22.4, 1.3, 0, Math.PI * 2)
+      g.fill()
+      g.globalAlpha = 1
+      rx -= 16 + 20
+      // baterai
+      g.lineWidth = 1.2
+      g.globalAlpha = 0.6
+      roundRect(g, rx - 25, 9.5, 22, 11, 3.2)
+      g.stroke()
+      g.fillRect(rx - 2, 13, 1.6, 4)
+      g.globalAlpha = 1
+      roundRect(g, rx - 23.2, 11.3, 14, 7.4, 1.6)
+      g.fill()
+      rx -= 25 + 20
+      // cuaca
+      g.textAlign = 'right'
+      g.fillText('24°C', rx, 21)
+      const tw = g.measureText('24°C').width
+      g.textAlign = 'left'
+      g.save()
+      g.translate(rx - tw - 22, 9)
+      g.fill(new Path2D('M5.2 13.2h10a3.6 3.6 0 0 0 .5-7.2A5.4 5.4 0 0 0 5.4 4.7 4.3 4.3 0 0 0 5.2 13.2z'))
+      g.restore()
       // toolbar Safari
       g.fillStyle = '#2B2A2E'
       roundRect(g, 0, 32, w, 54, 11)
@@ -290,18 +338,103 @@ function useMacScreen() {
         g.fill()
       })
       g.fillStyle = '#38373B'
-      roundRect(g, 104, 43, 66, 32, 16)
+      roundRect(g, 102, 43, 64, 32, 16)
       g.fill()
-      roundRect(g, 182, 43, 76, 32, 16)
+      roundRect(g, 178, 43, 72, 32, 16)
       g.fill()
-      roundRect(g, w - 128, 43, 112, 32, 16)
+      roundRect(g, w - 130, 43, 114, 32, 16)
       g.fill()
       roundRect(g, w / 2 - 280, 43, 560, 32, 16)
       g.fill()
+      g.strokeStyle = '#DCDCE0'
+      g.fillStyle = '#DCDCE0'
+      g.lineWidth = 1.5
+      // sidebar + panah kecil
+      roundRect(g, 112, 51.5, 18, 15, 3.2)
+      g.stroke()
+      g.beginPath()
+      g.moveTo(118, 51.5)
+      g.lineTo(118, 66.5)
+      g.moveTo(141, 57)
+      g.lineTo(145, 61)
+      g.lineTo(149, 57)
+      g.stroke()
+      // back / forward
+      g.lineWidth = 1.8
+      g.beginPath()
+      g.moveTo(198, 52)
+      g.lineTo(192, 59)
+      g.lineTo(198, 66)
+      g.stroke()
+      g.globalAlpha = 0.4
+      g.beginPath()
+      g.moveTo(228, 52)
+      g.lineTo(234, 59)
+      g.lineTo(228, 66)
+      g.stroke()
+      g.globalAlpha = 0.2
+      g.fillRect(213, 51, 1, 16)
+      g.globalAlpha = 1
+      // baris pembaca & muat ulang di kolom alamat
+      g.lineWidth = 1.4
+      g.beginPath()
+      g.moveTo(w / 2 - 264, 53.5)
+      g.lineTo(w / 2 - 250, 53.5)
+      g.moveTo(w / 2 - 264, 59)
+      g.lineTo(w / 2 - 250, 59)
+      g.moveTo(w / 2 - 264, 64.5)
+      g.lineTo(w / 2 - 255, 64.5)
+      g.stroke()
+      g.beginPath()
+      g.arc(w / 2 + 260, 59, 6, -Math.PI * 0.35, Math.PI * 1.55)
+      g.stroke()
+      g.beginPath()
+      g.moveTo(w / 2 + 264, 51)
+      g.lineTo(w / 2 + 264, 55)
+      g.lineTo(w / 2 + 260, 55)
+      g.stroke()
+      // share, +, tabs
+      const ax = w - 116
+      g.lineWidth = 1.5
+      g.beginPath()
+      g.moveTo(ax + 7, 49)
+      g.lineTo(ax + 7, 60)
+      g.moveTo(ax + 3.5, 52.5)
+      g.lineTo(ax + 7, 49)
+      g.lineTo(ax + 10.5, 52.5)
+      g.stroke()
+      roundRect(g, ax + 1, 55, 12, 13, 2)
+      g.stroke()
+      g.beginPath()
+      g.moveTo(ax + 45, 52)
+      g.lineTo(ax + 45, 66)
+      g.moveTo(ax + 38, 59)
+      g.lineTo(ax + 52, 59)
+      g.stroke()
+      roundRect(g, ax + 76, 54, 12, 12, 2.6)
+      g.stroke()
+      g.beginPath()
+      g.moveTo(ax + 79, 51)
+      g.lineTo(ax + 88.5, 51)
+      g.quadraticCurveTo(ax + 91, 51, ax + 91, 53.5)
+      g.lineTo(ax + 91, 63)
+      g.stroke()
+      // alamat + gembok
       g.fillStyle = '#EDEDF0'
       g.font = '500 15px -apple-system, Manrope, sans-serif'
       g.textAlign = 'center'
-      g.fillText('portofolioela.vercel.app', w / 2, 64)
+      const url = 'portofolioela.vercel.app'
+      g.fillText(url, w / 2 + 8, 64)
+      const ux = w / 2 + 8 - g.measureText(url).width / 2 - 16
+      g.globalAlpha = 0.6
+      roundRect(g, ux, 57, 9, 7.5, 1.6)
+      g.fill()
+      g.lineWidth = 1.4
+      g.strokeStyle = '#EDEDF0'
+      g.beginPath()
+      g.arc(ux + 4.5, 56.5, 2.6, Math.PI, 0)
+      g.stroke()
+      g.globalAlpha = 1
       g.textAlign = 'left'
       g.fillStyle = '#FFFDF7'
       g.fillRect(0, 86, w, h - 86)

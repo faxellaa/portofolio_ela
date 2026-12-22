@@ -946,3 +946,12 @@ a.desk-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .scr.is-dark .scr-offer div { color: #1B2A4A; }
 .scr.is-dark .idc-holder { box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 #fff; }
 .scr.is-dark .idc-holder { background: linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06)); border-color: rgba(255,255,255,0.28); }
+
+/* pemutar musik di pojok kiri bawah */
+.desk-app .desk-music, .desk-app:has(.desk-dl) .desk-music, .is-focus .desk-music {
+  left: clamp(18px, 3.2vw, 40px); right: auto; top: auto; bottom: 4.2vh;
+}
+.desk-music .desk-music-title { text-align: left; }
+@media (max-width: 640px) {
+  .desk-app .desk-music, .desk-app:has(.desk-dl) .desk-music, .is-focus .desk-music { left: 14px; right: auto; top: auto; bottom: 80px; }
+}
