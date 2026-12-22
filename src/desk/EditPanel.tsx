@@ -64,7 +64,10 @@ export function EditPanel() {
     if (import.meta.env.DEV) {
       try {
         const r = await fetch('/__desk-layout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: json })
-        if (r.ok) return flash('Saved')
+        if (r.ok) {
+          layout.clearDraft()
+          return flash('Saved')
+        }
       } catch {
         /* lanjut ke cara salin */
       }

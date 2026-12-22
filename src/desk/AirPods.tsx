@@ -7,9 +7,9 @@ import { OBJ } from './scene'
 const deg = THREE.MathUtils.degToRad
 // ukuran case AirPods asli: 4,43 × 5,35 × 2,13 cm (lebar × tinggi × tebal)
 const W = 5.05
-const H = 5.35
+const H = 4.75
 const D = 2.13
-const BODY = 3.55
+const BODY = 2.95
 const WHITE = { color: '#F7F7F5', roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08, metalness: 0 }
 
 const sgnPow = (v: number, e: number) => Math.sign(v) * Math.pow(Math.abs(v), e)

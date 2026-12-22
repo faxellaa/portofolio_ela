@@ -210,6 +210,12 @@ export function EditController() {
     const move = (ev: PointerEvent) => {
       const d = drag.cur
       if (!d) return
+      // tombol sudah tidak ditekan (lepasnya terlewat, mis. dilepas di luar jendela / di atas toolbar):
+      // akhiri seretan, jangan biarkan benda ikut kursor ke mana-mana
+      if (ev.buttons === 0) {
+        endDrag()
+        return
+      }
       const r = el.getBoundingClientRect()
       ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1)
       ray.setFromCamera(ndc, camera)
@@ -239,7 +245,7 @@ export function EditController() {
     const cursor = (c: string) => (document.body.style.cursor = c)
     // Di mode edit, kanvas tidak meneruskan klik ke benda (matcha, buku, saklar, dll.):
     // semua klik dipakai untuk memilih/memindah. Benda yang kena dicari lewat raycast sendiri.
-    const pick = (ev: PointerEvent) => {
+    const pick = (ev: PointerEvent | WheelEvent) => {
       const r = el.getBoundingClientRect()
       ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1)
       ray.setFromCamera(ndc, camera)
@@ -279,13 +285,17 @@ export function EditController() {
       drag.cur = { ...base, mode: 'move', plane, center: new THREE.Vector3() }
       cursor('grabbing')
     }
-    const up = (ev: PointerEvent) => {
-      if (ev.target === el) ev.stopPropagation()
+    const endDrag = () => {
       if (!drag.cur) return
       drag.cur = null
       setGuides(null)
       cursor('')
     }
+    const up = (ev: PointerEvent) => {
+      if (ev.target === el) ev.stopPropagation()
+      endDrag()
+    }
+    const lost = () => endDrag()
     const key = (ev: KeyboardEvent) => {
       const d = drag.cur
       if (ev.key !== 'Escape' || !d) return
@@ -300,6 +310,8 @@ export function EditController() {
     const wheel = (ev: WheelEvent) => {
       const k = selection.get()
       if (!k || ON_WALL.includes(k)) return
+      // hanya kalau kursor ada di atas benda yang dipilih, supaya scroll biasa tidak ikut memutar barang
+      if (pick(ev)?.k !== k) return
       ev.preventDefault()
       const now = performance.now()
       if (now - wheelT > 450) layout.checkpoint()
@@ -313,12 +325,18 @@ export function EditController() {
     }
     addEventListener('pointermove', move)
     addEventListener('pointerup', up, true)
+    addEventListener('pointercancel', lost, true)
+    addEventListener('blur', lost)
+    document.addEventListener('visibilitychange', lost)
     addEventListener('pointerdown', down, true)
     addEventListener('keydown', key, true)
     el.addEventListener('wheel', wheel, { passive: false })
     return () => {
       removeEventListener('pointermove', move)
       removeEventListener('pointerup', up, true)
+      removeEventListener('pointercancel', lost, true)
+      removeEventListener('blur', lost)
+      document.removeEventListener('visibilitychange', lost)
       removeEventListener('pointerdown', down, true)
       removeEventListener('keydown', key, true)
       el.removeEventListener('wheel', wheel)

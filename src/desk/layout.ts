@@ -57,10 +57,18 @@ export const EDIT = typeof location !== 'undefined' && new URLSearchParams(locat
 const DRAFT_KEY = 'desk-layout-draft'
 type Layout = Partial<Record<MovKey, Off>>
 
+/** draft hanya dipakai kalau dibuat dari layout.json yang sama (draft lama dibuang, supaya barang tidak "loncat") */
+const BASE = JSON.stringify(saved)
 function readDraft(): Layout | null {
   try {
     const t = localStorage.getItem(DRAFT_KEY)
-    return t ? (JSON.parse(t) as Layout) : null
+    if (!t) return null
+    const d = JSON.parse(t) as { base?: string; state?: Layout }
+    if (d.base !== BASE || !d.state) {
+      localStorage.removeItem(DRAFT_KEY)
+      return null
+    }
+    return d.state
   } catch {
     return null
   }
@@ -76,7 +84,7 @@ function emit() {
   version++
   if (EDIT) {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(state))
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ base: BASE, state }))
     } catch {
       /* abaikan */
     }
@@ -89,6 +97,14 @@ const clean = (o: Off): Off => ({ x: +round(o.x, 0.05).toFixed(2), y: +round(o.y
 
 export const layout = {
   get: (k: MovKey): Off => state[k] ?? ZERO,
+  /** setelah tersimpan ke file: draft di browser tidak diperlukan lagi */
+  clearDraft() {
+    try {
+      localStorage.removeItem(DRAFT_KEY)
+    } catch {
+      /* abaikan */
+    }
+  },
   /** simpan keadaan sekarang supaya bisa di-undo (panggil sebelum mulai menggeser) */
   checkpoint() {
     history.push(state)
