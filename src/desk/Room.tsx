@@ -329,6 +329,24 @@ function Bookshelf({ night }: { night: boolean }) {
   const lying = useMemo(() => ['#7A9E7E', '#EDE3CF', '#2E4A7D'].map((c, k) => spineTexture(c, 2, 9, 20 + k, true)), [])
   const mid = (S.x[0] + S.x[1]) / 2
   const top = S.y + S.t
+  const wash = useMemo(() => {
+    // gradasi cahaya: terang di tepi rak, memudar menjauh; ujung kiri-kanan juga memudar halus
+    const mk = (fromTop: boolean) =>
+      canvasTexture(256, 256, (g, w, h) => {
+        // gradasi lonjong dari tepi rak: memudar ke bawah/atas dan ke kiri-kanan, tanpa tepi keras
+        g.translate(w / 2, fromTop ? 0 : h)
+        g.scale(w / 2 / 100, h / 100)
+        const r = g.createRadialGradient(0, 0, 0, 0, 0, 100)
+        r.addColorStop(0, 'rgba(255,196,120,0.8)')
+        r.addColorStop(0.2, 'rgba(255,190,115,0.5)')
+        r.addColorStop(0.5, 'rgba(255,185,110,0.18)')
+        r.addColorStop(0.8, 'rgba(255,180,100,0.04)')
+        r.addColorStop(1, 'rgba(255,180,100,0)')
+        g.fillStyle = r
+        g.fillRect(-100, -100, 200, 200)
+      }).tex
+    return { down: mk(true), up: mk(false) }
+  }, [])
   return (
     <group>
       {/* papan rak */}
@@ -382,44 +400,127 @@ function Bookshelf({ night }: { night: boolean }) {
           <meshStandardMaterial color="#5E8C55" roughness={0.7} />
         </mesh>
       ))}
-      {/* lampu LED tempel di bawah rak */}
-      <group position={[mid, S.y - 0.7, 6.5]}>
-        <RoundedBox args={[24, 1.3, 2.6]} radius={0.6} smoothness={4} castShadow>
-          <meshStandardMaterial color="#F4F4F2" roughness={0.4} />
+      {/* lampu LED memanjang di bawah rak, menempel di belakang dekat dinding (seperti rak dengan lampu tersembunyi) */}
+      <group position={[mid, S.y - 0.45, 2.2]}>
+        <RoundedBox args={[S.x[1] - S.x[0] - 3, 0.9, 1.6]} radius={0.35} smoothness={3}>
+          <meshStandardMaterial color="#E9E8E4" roughness={0.4} />
         </RoundedBox>
-        <mesh position={[0, -0.66, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[22.4, 1.6]} />
-          <meshStandardMaterial color="#FFF3D6" emissive="#FFD9A0" emissiveIntensity={night ? 5 : 0.15} />
+        <mesh position={[0, -0.46, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[S.x[1] - S.x[0] - 3.6, 1.1]} />
+          <meshStandardMaterial color="#FFF3D6" emissive="#FFD08A" emissiveIntensity={night ? 6 : 0.15} toneMapped={false} />
         </mesh>
       </group>
+      {/* sapuan cahaya hangat di dinding: kuat di bawah rak, tipis di atasnya */}
+      <mesh position={[mid, S.y - 13, 0.05]} renderOrder={1}>
+        <planeGeometry args={[S.x[1] - S.x[0] + 22, 28]} />
+        <meshBasicMaterial map={wash.down} transparent opacity={night ? 0.95 : 0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </mesh>
+      <mesh position={[mid, S.y + S.t + 9, 0.05]} renderOrder={1}>
+        <planeGeometry args={[S.x[1] - S.x[0] + 14, 20]} />
+        <meshBasicMaterial map={wash.up} transparent opacity={night ? 0.45 : 0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </mesh>
     </group>
   )
 }
 
-function usePlaster(night: boolean) {
+/**
+ * Wallpaper bata busa 3D putih: tekstur warna + peta timbul (bump) dari kanvas.
+ * Satu ubin = 3 bata × 8 baris (60 × 65,6 cm), baris selang-seling bergeser setengah bata.
+ */
+const BRICK = { w: 20, h: 8.2, cols: 3, rows: 8 }
+function useBrickWall() {
   return useMemo(() => {
-    const t = canvasTexture(512, 512, (g, w, h) => {
-      g.fillStyle = night ? '#B9CDE0' : '#CFE2F1'
-      g.fillRect(0, 0, w, h)
-      for (let i = 0; i < 16000; i++) {
-        g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.022)' : 'rgba(255,255,255,.06)'
-        g.fillRect(Math.random() * w, Math.random() * h, 2, 2)
+    const W = 1024
+    const H = Math.round((W * (BRICK.h * BRICK.rows)) / (BRICK.w * BRICK.cols))
+    const sx = W / (BRICK.w * BRICK.cols)
+    const gap = 0.75 * sx
+    let seed = 7
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    const bricks: { x: number; y: number; w: number; h: number; tone: number }[] = []
+    for (let r = 0; r < BRICK.rows; r++) {
+      const off = r % 2 ? (BRICK.w / 2) * sx : 0
+      for (let c = -1; c <= BRICK.cols; c++) {
+        bricks.push({ x: c * BRICK.w * sx + off, y: r * BRICK.h * sx, w: BRICK.w * sx, h: BRICK.h * sx, tone: rnd() })
       }
-    }).tex
-    t.wrapS = t.wrapT = THREE.RepeatWrapping
-    t.repeat.set(4, 2)
-    return t
-  }, [night])
+    }
+    // retakan & lekukan halus di permukaan bata (seperti busa cetak)
+    const wrinkles = bricks.map(() =>
+      Array.from({ length: 4 }, () => ({ x: rnd(), y: rnd(), len: 0.25 + rnd() * 0.45, bend: (rnd() - 0.5) * 0.5, tilt: (rnd() - 0.5) * 0.6 })),
+    )
+    const drawBrick = (g: CanvasRenderingContext2D, b: (typeof bricks)[number], fill: (b: (typeof bricks)[number]) => string) => {
+      const x = b.x + gap / 2
+      const y = b.y + gap / 2
+      const w = b.w - gap
+      const h = b.h - gap
+      const r = gap * 0.9
+      g.beginPath()
+      g.roundRect(x, y, w, h, r)
+      g.fillStyle = fill(b)
+      g.fill()
+    }
+    const color = canvasTexture(W, H, (g) => {
+      g.fillStyle = '#DEDDD8'
+      g.fillRect(0, 0, W, H)
+      bricks.forEach((b) => drawBrick(g, b, (b) => `hsl(40, 12%, ${94 + b.tone * 3}%)`))
+      // bayangan lembut di sisi bawah tiap bata
+      g.globalAlpha = 0.18
+      bricks.forEach((b) => {
+        g.fillStyle = '#B9B7B0'
+        g.fillRect(b.x + gap, b.y + b.h - gap * 1.2, b.w - gap * 2, gap * 0.7)
+      })
+      g.globalAlpha = 1
+    })
+    const bump = canvasTexture(W, H, (g) => {
+      g.fillStyle = '#000'
+      g.fillRect(0, 0, W, H)
+      bricks.forEach((b, i) => {
+        const x = b.x + gap / 2
+        const y = b.y + gap / 2
+        const w = b.w - gap
+        const h = b.h - gap
+        // tepi bata membulat (dari gelap di nat ke terang di permukaan)
+        for (let k = 0; k < 6; k++) {
+          const inset = k * gap * 0.35
+          g.beginPath()
+          g.roundRect(x + inset, y + inset, w - inset * 2, h - inset * 2, Math.max(1, gap * 0.9 - inset * 0.3))
+          g.fillStyle = `rgb(${120 + k * 22},${120 + k * 22},${120 + k * 22})`
+          g.fill()
+        }
+        // lekukan
+        g.strokeStyle = 'rgba(0,0,0,0.35)'
+        g.lineWidth = 2.2
+        g.lineCap = 'round'
+        for (const wr of wrinkles[i]) {
+          const cx = x + w * (0.12 + wr.x * 0.76)
+          const cy = y + h * (0.2 + wr.y * 0.6)
+          const L = w * wr.len * 0.5
+          g.beginPath()
+          g.moveTo(cx - L, cy - L * wr.tilt * 0.3)
+          g.quadraticCurveTo(cx, cy + h * wr.bend, cx + L, cy + L * wr.tilt * 0.3)
+          g.stroke()
+        }
+      })
+    })
+    color.tex.colorSpace = THREE.SRGBColorSpace
+    bump.tex.colorSpace = THREE.NoColorSpace
+    for (const t of [color.tex, bump.tex]) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping
+      t.repeat.set(600 / (BRICK.w * BRICK.cols), 300 / (BRICK.h * BRICK.rows))
+      t.anisotropy = 8
+    }
+    return { map: color.tex, bump: bump.tex }
+  }, [])
 }
 
-/** Ruangan: tembok biru muda, lantai, meja dengan taplak, rak buku & lampu LED. */
+/** Ruangan: tembok bata putih, lantai, meja dengan taplak, rak buku & lampu LED. */
 export function Room({ night }: { night: boolean }) {
-  const plaster = usePlaster(night)
+  const wall = useBrickWall()
   return (
     <>
+      {/* dinding wallpaper bata busa 3D putih */}
       <mesh position={[DESK.w / 2, 60, -0.5]} receiveShadow>
         <planeGeometry args={[600, 300]} />
-        <meshStandardMaterial map={plaster} color={night ? '#7C8CA8' : '#FFFFFF'} roughness={0.95} />
+        <meshStandardMaterial map={wall.map} bumpMap={wall.bump} bumpScale={1.4} color={night ? '#7C8CA8' : '#FFFFFF'} roughness={0.9} />
       </mesh>
       <mesh position={[DESK.w / 2, -75, 100]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[800, 400]} />

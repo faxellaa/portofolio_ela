@@ -12,6 +12,9 @@ const D = 2.13
 const BODY = 2.95
 const WHITE = { color: '#F7F7F5', roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08, metalness: 0 }
 
+/** kebulatan case: E1 = sudut atas-bawah (makin besar makin bulat), E2 = sisi tebal */
+const E1 = 0.5
+const E2 = 0.78
 const sgnPow = (v: number, e: number) => Math.sign(v) * Math.pow(Math.abs(v), e)
 
 /**
@@ -23,8 +26,8 @@ function caseShell(y0: number, y1: number) {
   const a = W / 2
   const b = H / 2
   const d = D / 2
-  const e1 = 0.32 // kebulatan atas-bawah
-  const e2 = 0.55 // kebulatan sisi tebal
+  const e1 = E1 // kebulatan atas-bawah
+  const e2 = E2 // kebulatan sisi tebal
   const vOf = (y: number) => Math.asin(Math.max(-1, Math.min(1, sgnPow((y - b) / b, 1 / e1))))
   const v0 = vOf(y0)
   const v1 = vOf(y1)
@@ -55,21 +58,31 @@ function caseShell(y0: number, y1: number) {
 }
 
 /** Penampang case di ketinggian y (untuk tutup bagian dalam di garis engsel). */
-function seamCap(y: number) {
+/** posisi & ukuran cekungan earbud di tutup (x, jari-jari x, jari-jari z) */
+const CUP = { x: 1.14, rx: 0.74, rz: 0.5, depth: 0.62 }
+
+function seamCap(y: number, cups = false) {
   const a = W / 2
   const b = H / 2
   const d = D / 2
-  const v = Math.asin(sgnPow((y - b) / b, 1 / 0.32))
-  const cv = Math.pow(Math.cos(v), 0.32)
+  const v = Math.asin(sgnPow((y - b) / b, 1 / E1))
+  const cv = Math.pow(Math.cos(v), E1)
   const sh = new THREE.Shape()
   for (let i = 0; i <= 72; i++) {
     const u = -Math.PI + (2 * Math.PI * i) / 72
-    const x = a * cv * sgnPow(Math.cos(u), 0.55) * 0.985
-    const z = d * cv * sgnPow(Math.sin(u), 0.55) * 0.985
+    const x = a * cv * sgnPow(Math.cos(u), E2) * 0.985
+    const z = d * cv * sgnPow(Math.sin(u), E2) * 0.985
     if (i === 0) sh.moveTo(x, -z)
     else sh.lineTo(x, -z)
   }
-  return new THREE.ShapeGeometry(sh, 1)
+  // tutup: dua lubang cekung tempat kepala earbud masuk saat ditutup
+  if (cups)
+    for (const k of [-1, 1]) {
+      const h = new THREE.Path()
+      h.absellipse(k * CUP.x, 0.05, CUP.rx, CUP.rz, 0, Math.PI * 2, true, 0)
+      sh.holes.push(h)
+    }
+  return new THREE.ShapeGeometry(sh, 32)
 }
 
 /** Bayangan kontak lembut (radial) supaya benda menempel di meja, tidak melayang. */
@@ -158,7 +171,9 @@ export function AirPods({ open, reduced }: { open: boolean; reduced: boolean }) 
   const body = useMemo(() => caseShell(0, BODY), [])
   const top = useMemo(() => caseShell(BODY, H), [])
   const capBody = useMemo(() => seamCap(BODY - 0.001), [])
-  const capLid = useMemo(() => seamCap(BODY + 0.001), [])
+  const capLid = useMemo(() => seamCap(BODY + 0.001, true), [])
+  // cekungan berbentuk setengah bola pipih di dalam tutup
+  const cupGeo = useMemo(() => new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), [])
   const blob = useBlob()
   const pad = useMemo(() => padGeo(), [])
   const cable = useMemo(() => {
@@ -242,8 +257,14 @@ export function AirPods({ open, reduced }: { open: boolean; reduced: boolean }) 
               <meshPhysicalMaterial {...WHITE} />
             </mesh>
             <mesh geometry={capLid} position={[0, BODY + 0.01, 0]} rotation={[Math.PI / 2, 0, 0]}>
-              <meshStandardMaterial color="#E9E9E6" roughness={0.45} />
+              <meshStandardMaterial color="#E9E9E6" roughness={0.45} side={THREE.DoubleSide} />
             </mesh>
+            {/* dua cekungan earbud di dalam tutup (terlihat saat tutup terbuka) */}
+            {[-1, 1].map((k) => (
+              <mesh key={k} geometry={cupGeo} position={[k * CUP.x, BODY + 0.01, 0.05]} scale={[CUP.rx, CUP.depth, CUP.rz]}>
+                <meshStandardMaterial color="#DCDCD8" roughness={0.5} side={THREE.BackSide} />
+              </mesh>
+            ))}
           </group>
           {/* engsel perak */}
           <mesh rotation={[0, 0, Math.PI / 2]}>

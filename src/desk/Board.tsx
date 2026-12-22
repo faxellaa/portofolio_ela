@@ -242,8 +242,11 @@ function starGeo(R: number, r: number, t: number) {
 function glowTex() {
   return canvasTexture(128, 128, (g) => {
     const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    // pendar lebih lebar & lembut: inti terang lalu memudar jauh
     gr.addColorStop(0, 'rgba(255,214,150,1)')
-    gr.addColorStop(0.25, 'rgba(255,196,120,0.55)')
+    gr.addColorStop(0.12, 'rgba(255,200,130,0.6)')
+    gr.addColorStop(0.4, 'rgba(255,190,115,0.2)')
+    gr.addColorStop(0.7, 'rgba(255,185,105,0.06)')
     gr.addColorStop(1, 'rgba(255,180,100,0)')
     g.fillStyle = gr
     g.fillRect(0, 0, 128, 128)
@@ -332,7 +335,7 @@ function FairyLights({ night }: { night: boolean }) {
       const mat = mats.current[i]
       if (mat) mat.emissiveIntensity = (0.25 + (1.3 + 4.2 * m) * lv)
       const h = halos.current[i]
-      if (h) h.opacity = (0.18 + 0.16 * m) * lv
+      if (h) h.opacity = (0.16 + 0.2 * m) * lv
     })
     // tombol ditekan masuk sebentar
     press.current = Math.max(0, press.current - dt * 6)
@@ -362,7 +365,7 @@ function FairyLights({ night }: { night: boolean }) {
             <meshStandardMaterial ref={(m) => { mats.current[i] = m }} color="#FFE7B0" emissive="#FFB347" emissiveIntensity={1.4} roughness={0.35} toneMapped={false} />
           </mesh>
           <mesh position={[0, 0, -s.p[2] + 0.04]}>
-            <planeGeometry args={[4.4, 4.4]} />
+            <planeGeometry args={[9, 9]} />
             <meshBasicMaterial ref={(m) => { halos.current[i] = m }} map={glow} transparent opacity={0.22} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
           </mesh>
         </group>

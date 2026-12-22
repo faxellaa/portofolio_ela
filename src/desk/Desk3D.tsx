@@ -27,6 +27,7 @@ import { EDIT, ZERO, layout, movOf, useLayout, type MovKey } from './layout'
 import { EditController, EditGuides, Movable } from './Movable'
 import { MAC_ICONS, drawMacIcon } from './macIcons'
 import { useScreenDark } from './screenTheme'
+import { PlantLeft, PlantRight } from './Plants'
 
 const NAVY = '#1B2A4A'
 const deg = THREE.MathUtils.degToRad
@@ -762,7 +763,7 @@ function NightLights({ night, lite, lampTarget, sunTarget, blinds, head }: {
         shadow-bias={-0.0005}
       />
       <pointLight ref={glow} position={[head[0], head[1] - 1, head[2]]} intensity={0} distance={70} decay={1.6} color="#FFB45E" />
-      <pointLight ref={shelf} position={[mid, S.y - 3 + so.y, 7]} intensity={0} distance={70} decay={1.6} color="#FFCF8F" />
+      <pointLight ref={shelf} position={[mid, S.y - 2 + so.y, 4]} intensity={0} distance={80} decay={1.5} color="#FFCF8F" />
     </>
   )
 }
@@ -820,6 +821,14 @@ export function Desk3D(p: DeskProps) {
       <Room night={night} />
       {EDIT && <EditController />}
       {EDIT && <EditGuides />}
+      {/* tanaman pot di lantai kiri & kanan meja */}
+      <Movable k="plantL">
+        <PlantLeft />
+      </Movable>
+      <Movable k="plantR">
+        <PlantRight />
+      </Movable>
+
       <Movable k="plates">
         <WallPlates night={night} onToggle={() => p.onSelect('lamp')} />
       </Movable>

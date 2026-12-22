@@ -125,7 +125,7 @@ function IdRig({ children }: { children: React.ReactNode }) {
       r.style.setProperty('--stretch', `${st.s}px`)
       c.style.transform = `rotate(${st.tilt}rad)`
       // kilau plastik ikut bergeser saat kartu miring
-      c.style.setProperty('--gx', `${50 + st.th * 140}%`)
+      c.style.setProperty('--gx', `${50 - st.th * 140}%`)
     }
     const tick = (now: number) => {
       const dt = Math.min(0.033, (now - (st.last || now)) / 1000)
@@ -174,9 +174,11 @@ function IdRig({ children }: { children: React.ReactNode }) {
       if (!d) return
       const dx = (e.clientX - d.x) * d.k
       const dy = (e.clientY - d.y) * d.k
-      const th = Math.max(-1.1, Math.min(1.1, Math.atan2(dx, d.L + Math.max(0, dy))))
+      // kartu ikut arah tarikan (CSS rotate positif = searah jarum jam, jadi tandanya dibalik);
+      // sedikit diperkuat supaya terasa responsif
+      const th = Math.max(-1.2, Math.min(1.2, -Math.atan2(dx * 1.35, d.L + Math.max(0, dy))))
       // tali bisa melar sedikit saat ditarik ke bawah (makin jauh makin berat)
-      const s = dy > 0 ? 70 * (1 - Math.exp(-dy / 90)) : Math.max(-6, dy * 0.1)
+      const s = dy > 0 ? 80 * (1 - Math.exp(-dy / 70)) : Math.max(-6, dy * 0.1)
       st.thv = (th - st.th) * 30
       st.sv = (s - st.s) * 30
       st.th = th

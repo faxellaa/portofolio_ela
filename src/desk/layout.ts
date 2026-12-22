@@ -28,6 +28,8 @@ export type MovKey =
   | 'board'
   | 'shelf'
   | 'plates'
+  | 'plantL'
+  | 'plantR'
 
 export const MOV_LABEL: Record<MovKey, string> = {
   laptop: 'MacBook',
@@ -45,6 +47,8 @@ export const MOV_LABEL: Record<MovKey, string> = {
   board: 'Board',
   shelf: 'Bookshelf',
   plates: 'Switch & socket',
+  plantL: 'Plant (left)',
+  plantR: 'Palm (right)',
 }
 
 /** Benda di dinding digeser naik-turun (y), sisanya di permukaan meja (z). */
