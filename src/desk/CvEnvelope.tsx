@@ -177,8 +177,9 @@ export function CvEnvelope({ open, reduced }: { open: boolean; reduced: boolean 
   }, [open])
   const tmp = useMemo(() => new THREE.Vector3(), [])
   const flat = useRef(false)
+  const lastP = useRef(-1)
 
-  useFrame(({ clock }, dtRaw) => {
+  useFrame((_, dtRaw) => {
     const g = sheet.current
     if (!g) return
     const dt = Math.min(dtRaw, 1 / 30)
@@ -225,20 +226,20 @@ export function CvEnvelope({ open, reduced }: { open: boolean; reduced: boolean 
     amp.current = 1 - Math.min(1, p * 3)
     if (reduced) return
     // kertas sudah rata & diam: tak perlu menghitung ulang ratusan titik tiap frame
-    const still = amp.current === 0 && Math.sin(Math.PI * e) < 0.001
+    // kertas diam (tidak bergoyang): titik-titiknya cukup dihitung ulang saat amplop membuka/menutup
+    const still = Math.abs(p - lastP.current) < 1e-5
+    lastP.current = p
     if (still && flat.current) return
     flat.current = still
     const pos = geo.attributes.position as THREE.BufferAttribute
-    const t = clock.elapsedTime
     const lift = Math.sin(Math.PI * e) // kertas melengkung saat dipegang
     for (let n = 0; n < pos.count; n++) {
       const x = base[n * 3]
       const y = base[n * 3 + 1]
       // y = +PH/2 adalah ujung atas yang keluar dari amplop
       const free = Math.max(0, (y - (PH / 2 - 6.5)) / 6.5) ** 1.5
-      const wave = Math.sin(t * 2 + x * 0.3 + y * 0.4) * 0.35 + Math.sin(t * 3.3 + x * 0.5) * 0.12
       const curl = lift * (1.8 * Math.pow((y + PH / 2) / PH - 0.35, 2) + 0.25 * Math.pow(x / (PW / 2), 2))
-      pos.setZ(n, free * (0.18 + wave * 0.4) * amp.current + free * 0.12 * amp.current - curl)
+      pos.setZ(n, free * 0.08 * amp.current - curl)
     }
     pos.needsUpdate = true
     geo.computeVertexNormals()
