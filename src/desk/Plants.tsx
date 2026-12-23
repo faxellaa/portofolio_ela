@@ -89,11 +89,12 @@ function useLeafTextures(kind: 'broad' | 'palm') {
       // urat
       g.lineCap = 'round'
       if (kind === 'broad') {
-        g.strokeStyle = 'rgba(200,235,150,0.55)'
+        // urat samar sedikit lebih gelap (bukan garis terang), seperti daun asli
+        g.strokeStyle = 'rgba(25,70,25,0.16)'
         for (let i = 1; i < 11; i++) {
           const y = H - (i / 11) * H * 0.95
           for (const side of [-1, 1]) {
-            g.lineWidth = 2.2 - i * 0.1
+            g.lineWidth = 1.4 - i * 0.05
             g.beginPath()
             g.moveTo(W / 2, y)
             g.quadraticCurveTo(W / 2 + side * W * 0.22, y - H * 0.03, W / 2 + side * W * 0.47, y - H * 0.085)
@@ -102,8 +103,8 @@ function useLeafTextures(kind: 'broad' | 'palm') {
         }
       } else {
         // anak daun palem: urat sejajar halus
-        g.strokeStyle = 'rgba(210,240,160,0.25)'
-        g.lineWidth = 1.2
+        g.strokeStyle = 'rgba(25,70,25,0.12)'
+        g.lineWidth = 1
         for (const x of [0.28, 0.38, 0.62, 0.72]) {
           g.beginPath()
           g.moveTo(W * x, H)
@@ -113,10 +114,10 @@ function useLeafTextures(kind: 'broad' | 'palm') {
       }
       // tulang daun tengah
       const mid = g.createLinearGradient(0, H, 0, 0)
-      mid.addColorStop(0, 'rgba(225,245,180,0.95)')
-      mid.addColorStop(1, 'rgba(200,235,150,0.35)')
+      mid.addColorStop(0, 'rgba(205,230,160,0.5)')
+      mid.addColorStop(1, 'rgba(190,225,150,0.12)')
       g.strokeStyle = mid
-      g.lineWidth = kind === 'broad' ? 5 : 4
+      g.lineWidth = kind === 'broad' ? 3 : 2.5
       g.beginPath()
       g.moveTo(W / 2, H)
       g.lineTo(W / 2, H * 0.02)
@@ -127,7 +128,7 @@ function useLeafTextures(kind: 'broad' | 'palm') {
     const bump = canvasTexture(W, H, (g) => {
       g.fillStyle = '#808080'
       g.fillRect(0, 0, W, H)
-      g.strokeStyle = '#3a3a3a'
+      g.strokeStyle = '#5c5c5c'
       g.lineCap = 'round'
       if (kind === 'broad')
         for (let i = 1; i < 11; i++) {
@@ -149,6 +150,19 @@ function useLeafTextures(kind: 'broad' | 'palm') {
     bump.tex.colorSpace = THREE.NoColorSpace
     return { map: color.tex, bump: bump.tex }
   }, [kind])
+}
+
+/** warna per helai sedikit berbeda (lebih tua / lebih muda) supaya tidak seragam seperti mainan */
+function tint(g: THREE.BufferGeometry, k: number) {
+  const n = g.attributes.position.count
+  const c = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) {
+    c[i * 3] = k * 0.97
+    c[i * 3 + 1] = k
+    c[i * 3 + 2] = k * 0.95
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3))
+  return g
 }
 
 /** Pot bundar meruncing ke bawah. */
@@ -192,7 +206,7 @@ function BroadLeafPlant({ away }: { away: number }) {
       const top = dir.clone().multiplyScalar(h * lean).add(new THREE.Vector3(0, h, 0))
       const mid = base.clone().lerp(top, 0.5).add(new THREE.Vector3(0, 3, 0))
       const curve = new THREE.QuadraticBezierCurve3(base, mid, top)
-      stemParts.push(new THREE.TubeGeometry(curve, 12, 0.26, 6, false))
+      stemParts.push(new THREE.TubeGeometry(curve, 16, 0.17, 8, false))
       // 2–3 daun di bagian atas tangkai, masing-masing dengan arah sedikit berbeda
       const count = 2 + (rnd() < 0.5 ? 1 : 0)
       for (let k = 0; k < count; k++) {
@@ -203,7 +217,7 @@ function BroadLeafPlant({ away }: { away: number }) {
         const yaw = ang + Math.PI / 2 + (k - 1) * 0.9 + (rnd() - 0.5) * 0.6
         const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55 - rnd() * 0.5, yaw, (rnd() - 0.5) * 0.5, 'YXZ'))
         leaf.applyMatrix4(new THREE.Matrix4().compose(at, q, new THREE.Vector3(1, 1, 1)))
-        leafParts.push(leaf)
+        leafParts.push(tint(leaf, 0.78 + rnd() * 0.32))
       }
     }
     // posisi lokal dinding: pot di z = PZ, daun di grup yang naik ±27 cm (tidak menggeser z)
@@ -216,10 +230,10 @@ function BroadLeafPlant({ away }: { away: number }) {
       <Pot r={11} h={30} color="#EDEBE6" />
       <group position={[0, 28, 0]}>
         <mesh geometry={stems} castShadow>
-          <meshStandardMaterial color="#5B6B3A" roughness={0.7} />
+          <meshStandardMaterial color="#4E5E32" roughness={0.75} />
         </mesh>
         <mesh geometry={leaves} castShadow receiveShadow>
-          <meshPhysicalMaterial map={tex.map} bumpMap={tex.bump} bumpScale={0.6} roughness={0.42} clearcoat={0.45} clearcoatRoughness={0.35} side={THREE.DoubleSide} />
+          <meshPhysicalMaterial map={tex.map} vertexColors bumpMap={tex.bump} bumpScale={0.35} roughness={0.5} clearcoat={0.3} clearcoatRoughness={0.5} sheen={0.3} sheenColor="#BFE3A0" side={THREE.DoubleSide} />
         </mesh>
       </group>
     </group>
@@ -259,7 +273,7 @@ function PalmPlant({ away }: { away: number }) {
           q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), side * 1.2 + (rnd() - 0.5) * 0.3))
           const m = new THREE.Matrix4().compose(at, q, new THREE.Vector3(1, 1, 1))
           leaf.applyMatrix4(m)
-          leafParts.push(leaf)
+          leafParts.push(tint(leaf, 0.82 + rnd() * 0.28))
         }
       }
     }
@@ -276,7 +290,7 @@ function PalmPlant({ away }: { away: number }) {
           <meshStandardMaterial color="#6E7A3E" roughness={0.6} />
         </mesh>
         <mesh geometry={leaves} castShadow>
-          <meshStandardMaterial map={tex.map} bumpMap={tex.bump} bumpScale={0.4} roughness={0.5} side={THREE.DoubleSide} />
+          <meshStandardMaterial map={tex.map} vertexColors bumpMap={tex.bump} bumpScale={0.3} roughness={0.55} side={THREE.DoubleSide} />
         </mesh>
       </group>
     </group>

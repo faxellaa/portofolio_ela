@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { Html, RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { OBJ, mid, size } from './scene'
+import { OBJ, mid } from './scene'
 import { canvasTexture } from './textures'
-import { roundedPlane, roundedRectShape } from './geo'
 import { sfx, startPour } from './sound'
 
 
@@ -96,136 +95,163 @@ export function Lamp({ night, pullAt }: { night: boolean; pullAt: number }) {
 const SEG: Record<string, string> = {
   '0': 'abcdef', '1': 'bc', '2': 'abdeg', '3': 'abcdg', '4': 'bcfg', '5': 'acdfg', '6': 'acdefg', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg',
 }
-function digit(g: CanvasRenderingContext2D, ch: string, x: number, y: number, w: number, h: number, t: number, off?: string) {
-  const on = SEG[ch] ?? ''
-  const half = h / 2
-  const bar = (sx: number, sy: number, horiz: boolean, len: number) => {
-    g.beginPath()
-    if (horiz) {
-      g.moveTo(sx, sy)
-      g.lineTo(sx + t / 2, sy - t / 2)
-      g.lineTo(sx + len - t / 2, sy - t / 2)
-      g.lineTo(sx + len, sy)
-      g.lineTo(sx + len - t / 2, sy + t / 2)
-      g.lineTo(sx + t / 2, sy + t / 2)
-    } else {
-      g.moveTo(sx, sy)
-      g.lineTo(sx + t / 2, sy + t / 2)
-      g.lineTo(sx + t / 2, sy + len - t / 2)
-      g.lineTo(sx, sy + len)
-      g.lineTo(sx - t / 2, sy + len - t / 2)
-      g.lineTo(sx - t / 2, sy + t / 2)
-    }
-    g.closePath()
-    g.fill()
+/* ---------- jam digital 3D model "LED wall clock": angka besar berbingkai putih, segmen biru ---------- */
+const CK = { dw: 2.9, dh: 5.3, t: 0.62, m: 0.14, depth: 0.95, lift: 0.75 }
+/** poligon segmen (ujung lancip) dalam koordinat satu digit (0..dw, 0..dh) */
+function segShapes() {
+  const { dw, dh, t } = CK
+  const g = 0.07 // celah putih antar segmen
+  const hBar = (y: number) => {
+    const x0 = g
+    const x1 = dw - g
+    return [
+      [x0 + t * 0.15, y],
+      [x0 + t * 0.6, y + t / 2],
+      [x1 - t * 0.6, y + t / 2],
+      [x1 - t * 0.15, y],
+      [x1 - t * 0.6, y - t / 2],
+      [x0 + t * 0.6, y - t / 2],
+    ]
   }
-  const p = 3
-  const segs: Record<string, () => void> = {
-    a: () => bar(x + p, y, true, w - 2 * p),
-    b: () => bar(x + w, y + p, false, half - 2 * p),
-    c: () => bar(x + w, y + half + p, false, half - 2 * p),
-    d: () => bar(x + p, y + h, true, w - 2 * p),
-    e: () => bar(x, y + half + p, false, half - 2 * p),
-    f: () => bar(x, y + p, false, half - 2 * p),
-    g: () => bar(x + p, y + half, true, w - 2 * p),
+  const vBar = (x: number, y0: number, y1: number) => [
+    [x, y0 + t * 0.15],
+    [x + t / 2, y0 + t * 0.6],
+    [x + t / 2, y1 - t * 0.6],
+    [x, y1 - t * 0.15],
+    [x - t / 2, y1 - t * 0.6],
+    [x - t / 2, y0 + t * 0.6],
+  ]
+  const half = dh / 2
+  const pts: Record<string, number[][]> = {
+    a: hBar(dh - t / 2),
+    g: hBar(half),
+    d: hBar(t / 2),
+    f: vBar(t / 2, half + g, dh - g),
+    b: vBar(dw - t / 2, half + g, dh - g),
+    e: vBar(t / 2, g, half - g),
+    c: vBar(dw - t / 2, g, half - g),
   }
-  const onFill = g.fillStyle
-  for (const k of 'abcdefg') {
-    const lit = on.includes(k)
-    if (off) {
-      // segmen mati tetap terlihat abu-abu muda (seperti jam LED putih)
-      g.fillStyle = lit ? onFill : off
-      g.globalAlpha = 1
-      if (!lit) {
-        g.save()
-        g.shadowBlur = 0
-        segs[k]()
-        g.restore()
-        continue
-      }
-    } else g.globalAlpha = lit ? 1 : 0.06
-    segs[k]()
+  const out: Record<string, THREE.BufferGeometry> = {}
+  for (const k of Object.keys(pts)) {
+    const sh = new THREE.Shape(pts[k].map(([x, y]) => new THREE.Vector2(x, y)))
+    out[k] = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false })
   }
-  g.fillStyle = onFill
-  g.globalAlpha = 1
+  return out
+}
+/** bingkai putih: persegi panjang bersudut terpotong dengan dua jendela tembus (lubang angka 8) */
+function digitFrame() {
+  const { dw, dh, t, m, depth } = CK
+  const c = 0.45
+  const x0 = -m
+  const y0 = -m
+  const x1 = dw + m
+  const y1 = dh + m
+  const sh = new THREE.Shape()
+  sh.moveTo(x0 + c, y0)
+  sh.lineTo(x1 - c, y0)
+  sh.lineTo(x1, y0 + c)
+  sh.lineTo(x1, y1 - c)
+  sh.lineTo(x1 - c, y1)
+  sh.lineTo(x0 + c, y1)
+  sh.lineTo(x0, y1 - c)
+  sh.lineTo(x0, y0 + c)
+  sh.closePath()
+  const win = (wx0: number, wy0: number, wx1: number, wy1: number) => {
+    const p = new THREE.Path()
+    const r = 0.12
+    p.moveTo(wx0 + r, wy0)
+    p.lineTo(wx1 - r, wy0)
+    p.lineTo(wx1, wy0 + r)
+    p.lineTo(wx1, wy1 - r)
+    p.lineTo(wx1 - r, wy1)
+    p.lineTo(wx0 + r, wy1)
+    p.lineTo(wx0, wy1 - r)
+    p.lineTo(wx0, wy0 + r)
+    p.closePath()
+    return p
+  }
+  sh.holes.push(win(t, dh / 2 + t / 2, dw - t, dh - t), win(t, t, dw - t, dh / 2 - t / 2))
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 3 })
+  g.translate(0, 0, -depth)
+  return g
 }
 
-/** Jam alarm LED putih berkaca (angka biru menyala), waktu WIB realtime. */
+/** Jam digital LED putih bergaya "3D wall clock": empat angka besar berbingkai, segmen biru menyala. */
 export function LedClock() {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 10000)
     return () => clearInterval(id)
   }, [])
-  // jam LED putih dengan angka biru (segmen mati abu-abu muda)
-  const draw = (g: CanvasRenderingContext2D, w: number, h: number, glow: boolean) => {
-    if (glow) {
-      g.fillStyle = '#000'
-      g.fillRect(0, 0, w, h)
-    } else {
-      const grad = g.createLinearGradient(0, 0, w, h)
-      grad.addColorStop(0, '#F7F8FA')
-      grad.addColorStop(0.5, '#ECEEF1')
-      grad.addColorStop(1, '#E2E5E9')
-      g.fillStyle = grad
-      g.fillRect(0, 0, w, h)
-      // pantulan kaca
-      g.fillStyle = 'rgba(255,255,255,.35)'
-      g.beginPath()
-      g.moveTo(w * 0.55, 0)
-      g.lineTo(w * 0.75, 0)
-      g.lineTo(w * 0.5, h)
-      g.lineTo(w * 0.3, h)
-      g.fill()
-    }
-    const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).replace('.', ':')
-    g.fillStyle = glow ? '#1C8EE8' : '#2E9FEC'
-    g.shadowColor = 'rgba(120,200,255,.9)'
-    g.shadowBlur = glow ? 22 : 8
-    const dw = 112
-    const dh = 190
-    const y = (h - dh) / 2
-    const xs = [70, 210, 420, 560]
-    ;[time[0], time[1], time[3], time[4]].forEach((c, i) => digit(g, c, xs[i], y, dw, dh, 20, glow ? '#000' : '#CDD2D9'))
-    g.beginPath()
-    g.arc(w / 2 - 6, y + dh * 0.3, 11, 0, Math.PI * 2)
-    g.arc(w / 2 - 6, y + dh * 0.7, 11, 0, Math.PI * 2)
-    g.fill()
-    g.shadowBlur = 0
-  }
-  const face = useMemo(() => canvasTexture(760, 300, (g, w, h) => draw(g, w, h, false)), [])
-  const glowTex = useMemo(() => canvasTexture(760, 300, (g, w, h) => draw(g, w, h, true)), [])
-  useEffect(() => {
-    face.redraw()
-    glowTex.redraw()
-  }, [now, face, glowTex])
-  useEffect(() => face.redraw(), [now, face])
-  const w = size(OBJ.clock.x)
-  const hgt = size(OBJ.clock.y)
-  const d = size(OBJ.clock.z)
-  const shell = useMemo(() => {
-    const r = hgt / 2
-    const s = roundedRectShape(w - 0.8, hgt - 0.8, r - 0.4)
-    const g = new THREE.ExtrudeGeometry(s, { depth: d - 0.8, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 0.4, bevelSegments: 6, curveSegments: 24 })
-    g.translate(0, hgt / 2, -(d - 0.8) / 2)
-    g.computeVertexNormals()
-    return g
-  }, [w, hgt, d])
-  const glass = useMemo(() => roundedPlane(w - 1.3, hgt - 1.3, hgt / 2 - 0.65), [w, hgt])
+  const segs = useMemo(() => segShapes(), [])
+  const frame = useMemo(() => digitFrame(), [])
+  const time = useMemo(
+    () => new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).replace('.', ':'),
+    [now],
+  )
+  const hour = +time.slice(0, 2)
+  // jam 12-an seperti jam aslinya, lampu "PM" menyala siang-malam
+  const h12 = ((hour + 11) % 12) + 1
+  const digits = [String(h12).padStart(2, ' ')[0], String(h12).padStart(2, '0')[1], time[3], time[4]]
+  const label = useMemo(
+    () =>
+      canvasTexture(256, 400, (g, w, h) => {
+        g.fillStyle = '#F6F6F4'
+        g.fillRect(0, 0, w, h)
+        g.fillStyle = '#3A3D42'
+        g.font = '700 26px Manrope, sans-serif'
+        g.textAlign = 'center'
+        g.fillText('PM', w * 0.22, 46)
+        g.fillText('AL', w * 0.78, 46)
+        g.fillText('TEMP', w * 0.78, h * 0.72)
+      }),
+    [],
+  )
+  const { dw, dh, lift } = CK
+  const gap = 0.2
+  const mw = 2.5
+  const xs = [-(mw / 2 + gap + dw * 2 + gap), -(mw / 2 + gap + dw), mw / 2 + gap, mw / 2 + gap + dw + gap]
+  const lit = useMemo(() => new THREE.MeshStandardMaterial({ color: '#45AEF0', emissive: '#1A86E0', emissiveIntensity: 1.6, roughness: 0.3, toneMapped: false }), [])
+  const unlit = useMemo(() => new THREE.MeshStandardMaterial({ color: '#D9DCE1', roughness: 0.6 }), [])
   return (
     <group position={[mid(OBJ.clock.x), 0, mid(OBJ.clock.z)]}>
-      <mesh geometry={shell} castShadow receiveShadow>
-        <meshStandardMaterial color="#F4F4F2" roughness={0.4} metalness={0} />
-      </mesh>
-      <mesh position={[0, hgt / 2, d / 2 + 0.01]} geometry={glass}>
-        <meshPhysicalMaterial map={face.tex} emissiveMap={glowTex.tex} emissive="#ffffff" emissiveIntensity={0.9} roughness={0.12} clearcoat={1} clearcoatRoughness={0.05} />
-      </mesh>
-      {/* tombol di atas */}
-      {[-4.2, -2.6, 2.6, 4.2].map((x) => (
-        <mesh key={x} position={[x, hgt + 0.02, -0.3]}>
-          <cylinderGeometry args={[0.38, 0.38, 0.22, 20]} />
-          <meshStandardMaterial color="#E6E6E3" roughness={0.4} />
+      {/* sedikit miring ke belakang, bertumpu pada dua kaki */}
+      <group position={[0, lift, 0.6]} rotation={[-0.12, 0, 0]}>
+        {digits.map((ch, i) => (
+          <group key={i} position={[xs[i], 0, 0]}>
+            <mesh geometry={frame} castShadow receiveShadow>
+              <meshStandardMaterial color="#F7F7F5" roughness={0.45} />
+            </mesh>
+            {'abcdefg'.split('').map((k) => (
+              <mesh key={k} geometry={segs[k]} material={ch !== ' ' && (SEG[ch] ?? '').includes(k) ? lit : unlit} position={[0, 0, 0.0]} />
+            ))}
+          </group>
+        ))}
+        {/* modul tengah dengan tulisan PM / AL / TEMP */}
+        <RoundedBox args={[mw, dh * 0.82, 0.9]} radius={0.12} smoothness={3} position={[0, dh / 2, -0.45]} castShadow>
+          <meshStandardMaterial color="#F7F7F5" roughness={0.45} />
+        </RoundedBox>
+        <mesh position={[0, dh / 2, 0.01]}>
+          <planeGeometry args={[mw - 0.2, dh * 0.82 - 0.2]} />
+          <meshStandardMaterial map={label.tex} roughness={0.5} />
         </mesh>
+        <mesh position={[-mw * 0.28, dh / 2 + dh * 0.82 * 0.35, 0.03]}>
+          <circleGeometry args={[0.16, 24]} />
+          <meshStandardMaterial color="#9FD8FA" emissive="#2E9BEA" emissiveIntensity={1.6} toneMapped={false} />
+        </mesh>
+      </group>
+      {/* dua kaki penyangga */}
+      {[-mw / 2 - 0.2, mw / 2 + 0.2].map((x) => (
+        <group key={x} position={[x, 0, 0]}>
+          <mesh position={[0, 0.42, 0.2]} rotation={[0.35, 0, 0]} castShadow>
+            <boxGeometry args={[0.55, 1.1, 0.35]} />
+            <meshStandardMaterial color="#F2F2F0" roughness={0.45} />
+          </mesh>
+          <mesh position={[0, 0.08, -0.3]} castShadow receiveShadow>
+            <boxGeometry args={[0.55, 0.16, 1.6]} />
+            <meshStandardMaterial color="#F2F2F0" roughness={0.45} />
+          </mesh>
+        </group>
       ))}
     </group>
   )
