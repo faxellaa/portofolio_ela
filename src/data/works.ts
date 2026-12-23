@@ -137,7 +137,8 @@ export const works: Work[] = [
     category: 'digital',
     year: '2026',
     bg: '#A9D6F5',
-    link: 'https://smpmuhkembaran.vercel.app/',
+    images: ['/images/web/web-smp.jpg'],
+    link: 'https://smpmk.online/',
     desc: { id: 'Website profil sekolah, dirancang dan dibangun sendiri.', en: 'A school profile website, designed and built end to end.' },
   },
 ]
