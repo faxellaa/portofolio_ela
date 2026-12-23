@@ -6,7 +6,15 @@ import { DESK } from './scene'
 /** lantai ruangan (y) — meja setinggi 75 cm */
 const FLOOR = -75
 /** jarak pot dari dinding (z) */
-const PZ = 20
+const PZ = 13
+
+/**
+ * Sebaran arah daun (0 = +x, π/2 = depan): kiri dari depan memutar lewat kiri & belakang sampai
+ * menyusuri dinding ke arah meja; kanan cerminannya. Tidak ada yang menjulur ke depan meja.
+ */
+function span(away: number, t: number) {
+  return away > 1 ? 1.57 + t * (5.9 - 1.57) : 1.57 - t * (1.57 + 2.76)
+}
 
 /** Tekan semua titik yang lewat dinding ke depan dinding, supaya daun tidak menembus tembok. */
 function keepOffWall(g: THREE.BufferGeometry, localWallZ: number) {
@@ -70,9 +78,11 @@ function BroadLeafPlant({ away }: { away: number }) {
     const N = 20
     for (let i = 0; i < N; i++) {
       // daun hanya menyebar ke sisi luar (menjauhi meja), tidak masuk ke atas meja
-      // sudut: dari depan (+z) sampai sedikit ke belakang, tidak mengarah ke dinding
-      const ang = away + (i / (N - 1)) * 1.85 - (away > 1 ? 1.6 : 0.25) + (rnd() - 0.5) * 0.15
-      const lean = 0.12 + rnd() * 0.3
+      // sudut: depan → sisi luar → belakang → menyusuri dinding ke arah meja (tidak ke depan meja)
+      const ang = span(away, i / (N - 1)) + (rnd() - 0.5) * 0.12
+      // yang mengarah ke meja dibuat lebih tegak supaya tidak menutupi meja
+      const toDesk = Math.cos(ang) * (away > 1 ? 1 : -1)
+      const lean = (0.12 + rnd() * 0.3) * (toDesk > 0 ? 0.45 : 1)
       const h = 50 + rnd() * 38
       const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang))
       const base = dir.clone().multiplyScalar(1.2)
@@ -99,7 +109,7 @@ function BroadLeafPlant({ away }: { away: number }) {
   }, [away])
   return (
     <group>
-      <Pot r={13} h={30} color="#EDEBE6" />
+      <Pot r={11} h={30} color="#EDEBE6" />
       <group position={[0, 28, 0]}>
         <mesh geometry={stems} castShadow>
           <meshStandardMaterial color="#5B6B3A" roughness={0.7} />
@@ -120,8 +130,9 @@ function PalmPlant({ away }: { away: number }) {
     const stemParts: THREE.BufferGeometry[] = []
     const F = 8
     for (let f = 0; f < F; f++) {
-      const ang = away + (f / (F - 1)) * 1.9 - (away > 1 ? 1.65 : 0.25) + (rnd() - 0.5) * 0.1
-      const reach = 26 + rnd() * 12
+      const ang = span(away, f / (F - 1)) + (rnd() - 0.5) * 0.1
+      const toDesk = Math.cos(ang) * (away > 1 ? 1 : -1)
+      const reach = (26 + rnd() * 12) * (toDesk > 0 ? 0.55 : 1)
       const h = 55 + rnd() * 30
       const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang))
       const p0 = new THREE.Vector3(0, 0, 0)
@@ -154,7 +165,7 @@ function PalmPlant({ away }: { away: number }) {
   }, [away])
   return (
     <group>
-      <Pot r={12} h={28} color="#D9D4CB" />
+      <Pot r={11} h={28} color="#D9D4CB" />
       <group position={[0, 26, 0]}>
         <mesh geometry={stems} castShadow>
           <meshStandardMaterial color="#6E7A3E" roughness={0.6} />
@@ -170,7 +181,7 @@ function PalmPlant({ away }: { away: number }) {
 /** Tanaman pot di lantai kiri & kanan meja, sebagian terlihat di tepi layar. */
 export function PlantLeft() {
   return (
-    <group position={[-20, FLOOR, PZ]}>
+    <group position={[-13, FLOOR, PZ]}>
       {/* arah sudut 0 = +x; tanaman kiri menyebar ke kiri (π) */}
       <BroadLeafPlant away={Math.PI} />
     </group>
@@ -178,7 +189,7 @@ export function PlantLeft() {
 }
 export function PlantRight() {
   return (
-    <group position={[DESK.w + 18, FLOOR, PZ]}>
+    <group position={[DESK.w + 13, FLOOR, PZ]}>
       <PalmPlant away={0} />
     </group>
   )
