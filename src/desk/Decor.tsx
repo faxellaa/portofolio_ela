@@ -96,7 +96,7 @@ export function Lamp({ night, pullAt }: { night: boolean; pullAt: number }) {
 const SEG: Record<string, string> = {
   '0': 'abcdef', '1': 'bc', '2': 'abdeg', '3': 'abcdg', '4': 'bcfg', '5': 'acdfg', '6': 'acdefg', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg',
 }
-function digit(g: CanvasRenderingContext2D, ch: string, x: number, y: number, w: number, h: number, t: number) {
+function digit(g: CanvasRenderingContext2D, ch: string, x: number, y: number, w: number, h: number, t: number, off?: string) {
   const on = SEG[ch] ?? ''
   const half = h / 2
   const bar = (sx: number, sy: number, horiz: boolean, len: number) => {
@@ -129,53 +129,76 @@ function digit(g: CanvasRenderingContext2D, ch: string, x: number, y: number, w:
     f: () => bar(x, y + p, false, half - 2 * p),
     g: () => bar(x + p, y + half, true, w - 2 * p),
   }
+  const onFill = g.fillStyle
   for (const k of 'abcdefg') {
-    g.globalAlpha = on.includes(k) ? 1 : 0.06
+    const lit = on.includes(k)
+    if (off) {
+      // segmen mati tetap terlihat abu-abu muda (seperti jam LED putih)
+      g.fillStyle = lit ? onFill : off
+      g.globalAlpha = 1
+      if (!lit) {
+        g.save()
+        g.shadowBlur = 0
+        segs[k]()
+        g.restore()
+        continue
+      }
+    } else g.globalAlpha = lit ? 1 : 0.06
     segs[k]()
   }
+  g.fillStyle = onFill
   g.globalAlpha = 1
 }
 
-/** Jam alarm LED hitam berkaca (angka putih menyala), waktu WIB realtime. */
+/** Jam alarm LED putih berkaca (angka biru menyala), waktu WIB realtime. */
 export function LedClock() {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 10000)
     return () => clearInterval(id)
   }, [])
-  const face = useMemo(
-    () =>
-      canvasTexture(760, 300, (g, w, h) => {
-        const grad = g.createLinearGradient(0, 0, w, h)
-        grad.addColorStop(0, '#2a2b2f')
-        grad.addColorStop(0.45, '#151619')
-        grad.addColorStop(1, '#0c0c0e')
-        g.fillStyle = grad
-        g.fillRect(0, 0, w, h)
-        // pantulan kaca
-        g.fillStyle = 'rgba(255,255,255,.05)'
-        g.beginPath()
-        g.moveTo(w * 0.55, 0)
-        g.lineTo(w * 0.75, 0)
-        g.lineTo(w * 0.5, h)
-        g.lineTo(w * 0.3, h)
-        g.fill()
-        const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).replace('.', ':')
-        g.fillStyle = '#EEF5FF'
-        g.shadowColor = 'rgba(200,225,255,.9)'
-        g.shadowBlur = 18
-        const dw = 112
-        const dh = 190
-        const y = (h - dh) / 2
-        const xs = [70, 210, 420, 560]
-        ;[time[0], time[1], time[3], time[4]].forEach((c, i) => digit(g, c, xs[i], y, dw, dh, 20))
-        g.beginPath()
-        g.arc(w / 2 - 6, y + dh * 0.3, 11, 0, Math.PI * 2)
-        g.arc(w / 2 - 6, y + dh * 0.7, 11, 0, Math.PI * 2)
-        g.fill()
-      }),
-    [],
-  )
+  // jam LED putih dengan angka biru (segmen mati abu-abu muda)
+  const draw = (g: CanvasRenderingContext2D, w: number, h: number, glow: boolean) => {
+    if (glow) {
+      g.fillStyle = '#000'
+      g.fillRect(0, 0, w, h)
+    } else {
+      const grad = g.createLinearGradient(0, 0, w, h)
+      grad.addColorStop(0, '#F7F8FA')
+      grad.addColorStop(0.5, '#ECEEF1')
+      grad.addColorStop(1, '#E2E5E9')
+      g.fillStyle = grad
+      g.fillRect(0, 0, w, h)
+      // pantulan kaca
+      g.fillStyle = 'rgba(255,255,255,.35)'
+      g.beginPath()
+      g.moveTo(w * 0.55, 0)
+      g.lineTo(w * 0.75, 0)
+      g.lineTo(w * 0.5, h)
+      g.lineTo(w * 0.3, h)
+      g.fill()
+    }
+    const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).replace('.', ':')
+    g.fillStyle = glow ? '#1C8EE8' : '#2E9FEC'
+    g.shadowColor = 'rgba(120,200,255,.9)'
+    g.shadowBlur = glow ? 22 : 8
+    const dw = 112
+    const dh = 190
+    const y = (h - dh) / 2
+    const xs = [70, 210, 420, 560]
+    ;[time[0], time[1], time[3], time[4]].forEach((c, i) => digit(g, c, xs[i], y, dw, dh, 20, glow ? '#000' : '#CDD2D9'))
+    g.beginPath()
+    g.arc(w / 2 - 6, y + dh * 0.3, 11, 0, Math.PI * 2)
+    g.arc(w / 2 - 6, y + dh * 0.7, 11, 0, Math.PI * 2)
+    g.fill()
+    g.shadowBlur = 0
+  }
+  const face = useMemo(() => canvasTexture(760, 300, (g, w, h) => draw(g, w, h, false)), [])
+  const glowTex = useMemo(() => canvasTexture(760, 300, (g, w, h) => draw(g, w, h, true)), [])
+  useEffect(() => {
+    face.redraw()
+    glowTex.redraw()
+  }, [now, face, glowTex])
   useEffect(() => face.redraw(), [now, face])
   const w = size(OBJ.clock.x)
   const hgt = size(OBJ.clock.y)
@@ -192,16 +215,16 @@ export function LedClock() {
   return (
     <group position={[mid(OBJ.clock.x), 0, mid(OBJ.clock.z)]}>
       <mesh geometry={shell} castShadow receiveShadow>
-        <meshStandardMaterial color="#141517" roughness={0.55} metalness={0.2} />
+        <meshStandardMaterial color="#F4F4F2" roughness={0.4} metalness={0} />
       </mesh>
       <mesh position={[0, hgt / 2, d / 2 + 0.01]} geometry={glass}>
-        <meshPhysicalMaterial map={face.tex} emissiveMap={face.tex} emissive="#ffffff" emissiveIntensity={1.6} roughness={0.08} clearcoat={1} clearcoatRoughness={0.03} metalness={0.3} />
+        <meshPhysicalMaterial map={face.tex} emissiveMap={glowTex.tex} emissive="#ffffff" emissiveIntensity={0.9} roughness={0.12} clearcoat={1} clearcoatRoughness={0.05} />
       </mesh>
       {/* tombol di atas */}
       {[-4.2, -2.6, 2.6, 4.2].map((x) => (
         <mesh key={x} position={[x, hgt + 0.02, -0.3]}>
           <cylinderGeometry args={[0.38, 0.38, 0.22, 20]} />
-          <meshStandardMaterial color="#202124" roughness={0.4} />
+          <meshStandardMaterial color="#E6E6E3" roughness={0.4} />
         </mesh>
       ))}
     </group>
