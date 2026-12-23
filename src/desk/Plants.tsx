@@ -5,6 +5,16 @@ import { DESK } from './scene'
 
 /** lantai ruangan (y) — meja setinggi 75 cm */
 const FLOOR = -75
+/** jarak pot dari dinding (z) */
+const PZ = 20
+
+/** Tekan semua titik yang lewat dinding ke depan dinding, supaya daun tidak menembus tembok. */
+function keepOffWall(g: THREE.BufferGeometry, localWallZ: number) {
+  const p = g.attributes.position as THREE.BufferAttribute
+  for (let i = 0; i < p.count; i++) if (p.getZ(i) < localWallZ) p.setZ(i, localWallZ)
+  g.computeVertexNormals()
+  return g
+}
 
 let seed = 31
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
@@ -60,7 +70,8 @@ function BroadLeafPlant({ away }: { away: number }) {
     const N = 20
     for (let i = 0; i < N; i++) {
       // daun hanya menyebar ke sisi luar (menjauhi meja), tidak masuk ke atas meja
-      const ang = away + ((i / (N - 1)) * 2 - 1) * 1.6 + (rnd() - 0.5) * 0.2
+      // sudut: dari depan (+z) sampai sedikit ke belakang, tidak mengarah ke dinding
+      const ang = away + (i / (N - 1)) * 1.85 - (away > 1 ? 1.6 : 0.25) + (rnd() - 0.5) * 0.15
       const lean = 0.12 + rnd() * 0.3
       const h = 50 + rnd() * 38
       const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang))
@@ -82,7 +93,9 @@ function BroadLeafPlant({ away }: { away: number }) {
         leafParts.push(leaf)
       }
     }
-    return { leaves: mergeGeometries(leafParts), stems: mergeGeometries(stemParts) }
+    // posisi lokal dinding: pot di z = PZ, daun di grup yang naik ±27 cm (tidak menggeser z)
+    const wz = -PZ + 0.8
+    return { leaves: keepOffWall(mergeGeometries(leafParts), wz), stems: keepOffWall(mergeGeometries(stemParts), wz) }
   }, [away])
   return (
     <group>
@@ -107,7 +120,7 @@ function PalmPlant({ away }: { away: number }) {
     const stemParts: THREE.BufferGeometry[] = []
     const F = 8
     for (let f = 0; f < F; f++) {
-      const ang = away + ((f / (F - 1)) * 2 - 1) * 1.65 + (rnd() - 0.5) * 0.15
+      const ang = away + (f / (F - 1)) * 1.9 - (away > 1 ? 1.65 : 0.25) + (rnd() - 0.5) * 0.1
       const reach = 26 + rnd() * 12
       const h = 55 + rnd() * 30
       const dir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang))
@@ -135,7 +148,9 @@ function PalmPlant({ away }: { away: number }) {
         }
       }
     }
-    return { leaves: mergeGeometries(leafParts), stems: mergeGeometries(stemParts) }
+    // posisi lokal dinding: pot di z = PZ, daun di grup yang naik ±27 cm (tidak menggeser z)
+    const wz = -PZ + 0.8
+    return { leaves: keepOffWall(mergeGeometries(leafParts), wz), stems: keepOffWall(mergeGeometries(stemParts), wz) }
   }, [away])
   return (
     <group>
@@ -155,7 +170,7 @@ function PalmPlant({ away }: { away: number }) {
 /** Tanaman pot di lantai kiri & kanan meja, sebagian terlihat di tepi layar. */
 export function PlantLeft() {
   return (
-    <group position={[-20, FLOOR, 12]}>
+    <group position={[-20, FLOOR, PZ]}>
       {/* arah sudut 0 = +x; tanaman kiri menyebar ke kiri (π) */}
       <BroadLeafPlant away={Math.PI} />
     </group>
@@ -163,7 +178,7 @@ export function PlantLeft() {
 }
 export function PlantRight() {
   return (
-    <group position={[DESK.w + 18, FLOOR, 12]}>
+    <group position={[DESK.w + 18, FLOOR, PZ]}>
       <PalmPlant away={0} />
     </group>
   )

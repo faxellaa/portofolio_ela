@@ -695,7 +695,7 @@ export function NotebookSet({ tool, active, clearAt, onSelect }: { tool: ToolKey
         const M = MODEL[k]
         const r = k === 'marker' ? 0.38 : k === 'pen' ? 0.43 : 0.37
         return (
-          <group key={k} position={[x, r + (hover === k ? 0.6 : 0), z]} rotation={[0, rot, 0]} onPointerOver={over(k)} onPointerOut={out} onClick={click(k)}>
+          <group key={k} position={[x, r, z]} rotation={[0, rot, 0]} scale={hover === k ? 1.05 : 1} onPointerOver={over(k)} onPointerOut={out} onClick={click(k)}>
             <group rotation={[-Math.PI / 2, 0, 0]}>
               <M />
             </group>
