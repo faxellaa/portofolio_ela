@@ -929,7 +929,7 @@ export function Desk3D(p: DeskProps) {
       <Movable k="clock">
       <Pickable k="clock" {...pick} labelAt={[24.5, 10, 7]}>
         <ShakeX at={shake.clock}>
-          <LedClock />
+          <LedClock night={night} />
         </ShakeX>
       </Pickable>
       </Movable>

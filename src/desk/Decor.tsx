@@ -177,7 +177,7 @@ function digitFrame() {
 }
 
 /** Jam digital LED putih bergaya "3D wall clock": empat angka besar berbingkai, segmen biru menyala. */
-export function LedClock() {
+export function LedClock({ night = false }: { night?: boolean }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 10000)
@@ -211,7 +211,24 @@ export function LedClock() {
   const gap = 0.2
   const mw = 2.5
   const xs = [-(mw / 2 + gap + dw * 2 + gap), -(mw / 2 + gap + dw), mw / 2 + gap, mw / 2 + gap + dw + gap]
-  const lit = useMemo(() => new THREE.MeshStandardMaterial({ color: '#45AEF0', emissive: '#1A86E0', emissiveIntensity: 1.6, roughness: 0.3, toneMapped: false }), [])
+  // siang: angka navy pekat (kontras di bodi putih); malam: biru muda menyala. Berganti halus saat lampu dinyalakan/dimatikan.
+  const lit = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: night ? '#8FD3FA' : '#1F2E52', emissive: '#1A86E0', emissiveIntensity: night ? 1.8 : 0, roughness: 0.35 }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+  const goal = useRef(night ? 1 : 0)
+  goal.current = night ? 1 : 0
+  const mix = useRef(goal.current)
+  const DAY = useMemo(() => new THREE.Color('#1F2E52'), [])
+  const NIGHT = useMemo(() => new THREE.Color('#8FD3FA'), [])
+  useFrame((_, dt) => {
+    const m = mix.current + (goal.current - mix.current) * Math.min(1, dt * 4)
+    if (Math.abs(m - mix.current) < 1e-4 && m === goal.current) return
+    mix.current = Math.abs(m - goal.current) < 0.002 ? goal.current : m
+    lit.color.copy(DAY).lerp(NIGHT, mix.current)
+    lit.emissiveIntensity = 1.8 * mix.current
+  })
   const unlit = useMemo(() => new THREE.MeshStandardMaterial({ color: '#D9DCE1', roughness: 0.6 }), [])
   return (
     <group position={[mid(OBJ.clock.x), 0, mid(OBJ.clock.z)]}>
@@ -237,7 +254,7 @@ export function LedClock() {
         </mesh>
         <mesh position={[-mw * 0.28, dh / 2 + dh * 0.82 * 0.35, 0.03]}>
           <circleGeometry args={[0.16, 24]} />
-          <meshStandardMaterial color="#9FD8FA" emissive="#2E9BEA" emissiveIntensity={1.6} toneMapped={false} />
+          <meshStandardMaterial color={night ? '#9FD8FA' : '#1F2E52'} emissive="#2E9BEA" emissiveIntensity={night ? 1.6 : 0} />
         </mesh>
       </group>
       {/* dua kaki penyangga */}

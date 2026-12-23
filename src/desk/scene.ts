@@ -132,7 +132,8 @@ export const FOCUS: Partial<Record<ObjKey, Focus>> = {
   ipad: { target: [OBJ.ipad.cx, 1, OBJ.ipad.cz], dir: [0, 1, 0.02], w: 14.8, h: 20.8 },
   phone: { target: phoneScreen.c, dir: phoneScreen.n, w: 8.1, h: 16 },
   cv: { target: [mid(OBJ.cv.x), 1, mid(OBJ.cv.z)], dir: [0, 1, 0.06], w: 34, h: 31.5 },
-  board: { target: [mid(OBJ.board.x), mid(OBJ.board.y) - 0.6, 1.2], dir: [0, 0.05, 1], w: 36, h: 26 },
+  // dibuat sedikit lebih jauh supaya untaian lampu bintang di atas & kanan tidak terpotong
+  board: { target: [mid(OBJ.board.x) + 1.2, mid(OBJ.board.y) + 0.6, 1.2], dir: [0, 0.05, 1], w: 47, h: 33 },
   calendar: { target: calPoint(8.4), dir: [0.14, Math.sin(calLean), Math.cos(calLean)], w: 17.5, h: 21.5 },
   notebook: { target: [101, 0.5, 54], dir: [0, 1, 0.1], w: 30, h: 25 },
   airpods: { target: [OBJ.airpods.case[0], 3.2, OBJ.airpods.case[1]], dir: [0.1, 0.55, 1], w: 15, h: 11 },
