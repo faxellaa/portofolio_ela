@@ -240,7 +240,8 @@ export function LedClock({ night = false }: { night?: boolean }) {
               <meshStandardMaterial color="#F7F7F5" roughness={0.45} />
             </mesh>
             {'abcdefg'.split('').map((k) => (
-              <mesh key={k} geometry={segs[k]} material={ch !== ' ' && (SEG[ch] ?? '').includes(k) ? lit : unlit} position={[0, 0, 0.0]} />
+              // sedikit di depan muka bingkai (bevel 0.06) supaya tidak "bertabrakan" & berkedip
+              <mesh key={k} geometry={segs[k]} material={ch !== ' ' && (SEG[ch] ?? '').includes(k) ? lit : unlit} position={[0, 0, 0.075]} />
             ))}
           </group>
         ))}

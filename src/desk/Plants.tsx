@@ -1,8 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { DESK } from './scene'
 import { canvasTexture } from './textures'
+import { EDIT } from './layout'
+import { sfx } from './sound'
 
 /** lantai ruangan (y) — meja setinggi 75 cm */
 const FLOOR = -75
@@ -152,6 +155,65 @@ function useLeafTextures(kind: 'broad' | 'palm') {
   }, [kind])
 }
 
+/**
+ * Daun bergoyang: shader menambahkan gerak kecil yang makin besar ke arah ujung tanaman.
+ * Hover = gesekan halus pelan; ketuk = dorongan lebih besar yang meredam perlahan.
+ */
+function useRustle() {
+  const u = useMemo(() => ({ uTime: { value: 0 }, uAmp: { value: 0 } }), [])
+  const st = useRef({ hover: false, amp: 0, push: 0, pushV: 0 })
+  const group = useRef<THREE.Group>(null)
+  const patch = (m: THREE.Material) => {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = u.uTime
+      sh.uniforms.uAmp = u.uAmp
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uAmp;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float hgt = clamp(position.y / 70.0, 0.0, 1.4);
+          float w = sin(uTime * 2.1 + position.y * 0.09 + position.x * 0.21) + 0.5 * sin(uTime * 3.7 + position.z * 0.33);
+          transformed.x += w * uAmp * hgt;
+          transformed.z += cos(uTime * 1.7 + position.x * 0.17) * uAmp * 0.6 * hgt;`,
+        )
+    }
+    m.customProgramCacheKey = () => 'rustle'
+  }
+  useFrame((_, dtRaw) => {
+    const dt = Math.min(dtRaw, 1 / 30)
+    const s = st.current
+    u.uTime.value += dt
+    // gesekan halus saat kursor di atas daun, mereda pelan saat pergi
+    const goal = s.hover ? 0.55 : 0
+    s.amp += (goal - s.amp) * Math.min(1, dt * (s.hover ? 1.6 : 0.8))
+    // dorongan ketukan: pegas teredam (seluruh tanaman condong lalu kembali)
+    s.pushV += (-9 * s.push - 2.2 * s.pushV) * dt
+    s.push += s.pushV * dt
+    u.uAmp.value = s.amp + Math.abs(s.push) * 6
+    if (group.current) group.current.rotation.z = s.push * 0.6
+  })
+  const handlers = EDIT
+    ? {}
+    : {
+        onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+          e.stopPropagation()
+          st.current.hover = true
+          document.body.style.cursor = 'pointer'
+        },
+        onPointerOut: () => {
+          st.current.hover = false
+          document.body.style.cursor = ''
+        },
+        onClick: (e: ThreeEvent<MouseEvent>) => {
+          e.stopPropagation()
+          st.current.pushV += (Math.random() < 0.5 ? -1 : 1) * 0.55
+          sfx.swish()
+        },
+      }
+  return { patch, group, handlers }
+}
+
 /** warna per helai sedikit berbeda (lebih tua / lebih muda) supaya tidak seragam seperti mainan */
 function tint(g: THREE.BufferGeometry, k: number) {
   const n = g.attributes.position.count
@@ -225,15 +287,17 @@ function BroadLeafPlant({ away }: { away: number }) {
     return { leaves: keepOffWall(mergeGeometries(leafParts), wz), stems: keepOffWall(mergeGeometries(stemParts), wz) }
   }, [away])
   const tex = useLeafTextures('broad')
+  const r = useRustle()
   return (
     <group>
       <Pot r={11} h={30} color="#EDEBE6" />
-      <group position={[0, 28, 0]}>
+      <group position={[0, 28, 0]} ref={r.group} {...r.handlers}>
         <mesh geometry={stems} castShadow>
-          <meshStandardMaterial color="#4E5E32" roughness={0.75} />
+          <meshStandardMaterial color="#4E5E32" roughness={0.75} onUpdate={(m) => r.patch(m)} />
         </mesh>
-        <mesh geometry={leaves} castShadow receiveShadow>
-          <meshPhysicalMaterial map={tex.map} vertexColors bumpMap={tex.bump} bumpScale={0.35} roughness={0.5} clearcoat={0.3} clearcoatRoughness={0.5} sheen={0.3} sheenColor="#BFE3A0" side={THREE.DoubleSide} />
+        {/* tanpa receiveShadow & tanpa kilap tajam: menghindari bintik putih berkedip di daun */}
+        <mesh geometry={leaves} castShadow>
+          <meshStandardMaterial map={tex.map} vertexColors bumpMap={tex.bump} bumpScale={0.3} roughness={0.62} side={THREE.DoubleSide} onUpdate={(m) => r.patch(m)} />
         </mesh>
       </group>
     </group>
@@ -282,15 +346,16 @@ function PalmPlant({ away }: { away: number }) {
     return { leaves: keepOffWall(mergeGeometries(leafParts), wz), stems: keepOffWall(mergeGeometries(stemParts), wz) }
   }, [away])
   const tex = useLeafTextures('palm')
+  const r = useRustle()
   return (
     <group>
       <Pot r={11} h={28} color="#D9D4CB" />
-      <group position={[0, 26, 0]}>
+      <group position={[0, 26, 0]} ref={r.group} {...r.handlers}>
         <mesh geometry={stems} castShadow>
-          <meshStandardMaterial color="#6E7A3E" roughness={0.6} />
+          <meshStandardMaterial color="#6E7A3E" roughness={0.6} onUpdate={(m) => r.patch(m)} />
         </mesh>
         <mesh geometry={leaves} castShadow>
-          <meshStandardMaterial map={tex.map} vertexColors bumpMap={tex.bump} bumpScale={0.3} roughness={0.55} side={THREE.DoubleSide} />
+          <meshStandardMaterial map={tex.map} vertexColors bumpMap={tex.bump} bumpScale={0.3} roughness={0.62} side={THREE.DoubleSide} onUpdate={(m) => r.patch(m)} />
         </mesh>
       </group>
     </group>
