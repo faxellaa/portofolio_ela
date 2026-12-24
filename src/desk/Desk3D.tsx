@@ -23,6 +23,7 @@ import { NotebookSet, PencilHolder } from './Notebook'
 import { Board } from './Board'
 import { Calendar3D } from './Calendar3D'
 import { Room, WallPlates } from './Room'
+import { hasEntered, setDeskReady } from './entry'
 import { EDIT, ZERO, layout, movOf, useLayout, type MovKey } from './layout'
 import { EditController, EditGuides, Movable } from './Movable'
 import { MAC_ICONS, drawMacIcon } from './macIcons'
@@ -96,6 +97,8 @@ function CameraRig({ progress, pan, focus, reduced }: Pick<DeskProps, 'progress'
   const want = useMemo(() => ({ pos: new THREE.Vector3(), target: new THREE.Vector3() }), [])
   // waktu mulai pembukaan: diisi di frame pertama setelah adegan siap (bukan saat komponen dibuat)
   const intro = useRef(0)
+  const introSent = useRef(false)
+  const readySent = useRef(false)
   const shift = useRef(0)
   const curves = useMemo(() => {
     const mk = (k: number) => {
@@ -121,9 +124,21 @@ function CameraRig({ progress, pan, focus, reduced }: Pick<DeskProps, 'progress'
     return () => removeEventListener('desk:intro', replay)
   }, [])
   useFrame((_, dt) => {
-    const first = intro.current === 0
-    if (first) {
+    // frame pertama tergambar → layar pembuka boleh menampilkan tombol Enter
+    if (!readySent.current) {
+      readySent.current = true
+      setDeskReady()
+    }
+    // sebelum "Enter": kamera menunggu di posisi awal (jauh), pembukaan belum dimulai
+    let first = false
+    if (!hasEntered()) {
+      first = true
       intro.current = performance.now()
+      introSent.current = false
+    } else if (intro.current === 0 || !introSent.current) {
+      first = intro.current === 0
+      intro.current = performance.now()
+      introSent.current = true
       dispatchEvent(new Event('desk:intro-start'))
     }
     const aspect = view.width / view.height

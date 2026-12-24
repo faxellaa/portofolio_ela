@@ -755,6 +755,44 @@ html[data-desk='night'] .desk-dl { color: rgba(240, 236, 226, 0.85); }
 html[data-desk='night'] .desk-veil { background: radial-gradient(circle at 50% 45%, #1c2540, #0d1222); }
 .desk-veil.on { opacity: 1; }
 
+/* ---------- layar pembuka ---------- */
+html.desk-gated, html.desk-gated body { overflow: hidden; }
+.desk-gate {
+  position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px;
+  background: radial-gradient(ellipse at 50% 42%, rgba(18, 22, 38, 0.55), rgba(10, 13, 24, 0.86));
+  backdrop-filter: blur(18px) saturate(1.1); -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  color: #fff; text-align: center;
+  transition: opacity 1s ease, backdrop-filter 1s ease, -webkit-backdrop-filter 1s ease;
+}
+.desk-gate.out { opacity: 0; pointer-events: none; backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); }
+.desk-gate-in { display: grid; justify-items: center; max-width: 640px; animation: desk-gate-rise 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; transition: transform 1s cubic-bezier(0.4, 0, 0.2, 1); }
+.desk-gate.out .desk-gate-in { transform: translateY(-16px) scale(0.98); }
+.desk-gate-eyebrow { margin: 0 0 18px; font: 500 11px Manrope, sans-serif; letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.7; }
+.desk-gate h1 { margin: 0; font: 400 clamp(44px, 7vw, 92px) / 1 'Instrument Serif', Georgia, serif; letter-spacing: -0.01em; }
+.desk-gate h1 em { font-style: italic; color: #F6D9A8; }
+.desk-gate-sub { margin: 18px 0 38px; font: 400 clamp(14px, 1.3vw, 17px) / 1.6 Manrope, sans-serif; opacity: 0.8; }
+.desk-gate-btn {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-width: 190px; height: 50px; padding: 0 30px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.06); color: #fff;
+  font: 600 12px Manrope, sans-serif; letter-spacing: 0.24em; text-transform: uppercase;
+  transition: background 0.3s, color 0.3s, border-color 0.3s, transform 0.3s;
+}
+.desk-gate-btn:disabled { cursor: progress; color: rgba(255, 255, 255, 0.7); }
+.desk-gate-bar { position: absolute; inset: 0; background: rgba(255, 255, 255, 0.12); transform-origin: left; transition: transform 0.4s ease, opacity 0.4s; }
+.desk-gate-btn.ready .desk-gate-bar { opacity: 0; }
+.desk-gate-label, .desk-gate-btn svg { position: relative; }
+.desk-gate-btn.ready { border-color: rgba(255, 255, 255, 0.75); animation: desk-gate-glow 2.4s ease-in-out infinite; }
+.desk-gate-btn.ready:hover { background: #fff; color: #141a2c; transform: translateY(-2px); animation: none; }
+.desk-gate-btn.ready:hover svg { transform: translateX(3px); }
+.desk-gate-btn svg { transition: transform 0.3s; }
+.desk-gate-btn:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.desk-gate-foot { display: inline-flex; align-items: center; gap: 8px; margin: 26px 0 0; font: 500 11px Manrope, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.55; }
+@keyframes desk-gate-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes desk-gate-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); } 50% { box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.08), 0 0 26px rgba(246, 217, 168, 0.25); } }
+@media (orientation: landscape) and (max-height: 500px) { .desk-gate h1 { font-size: 46px; } .desk-gate-sub { margin: 12px 0 24px; } .desk-gate-eyebrow { margin-bottom: 12px; } }
+@media (prefers-reduced-motion: reduce) { .desk-gate, .desk-gate-in { transition: none; animation: none; } .desk-gate-btn.ready { animation: none; } }
+
 /* ---------- penutup ---------- */
 .desk-outro {
   position: fixed; inset: 0; z-index: 14; display: grid; place-items: center; padding: 24px;

@@ -6,6 +6,8 @@ import { MusicDock } from './MusicDock'
 import { FOV, LABEL, LIVE, POSE_FRONT, isTool, type ObjKey, type ToolKey } from './scene'
 import { EditPanel } from './EditPanel'
 import { EDIT } from './layout'
+import { enter, hasEntered, isDeskReady } from './entry'
+import { useProgress } from '@react-three/drei'
 import { audioState, dbg, playIntro, prepareIntro, replayIntro, sfx, unlockAudio, wakeOnVisible } from './sound'
 import { music } from './music'
 import { addEvent, isOwner, removeEvent, useEvents } from './store'
@@ -439,6 +441,7 @@ export default function DeskApp() {
 
       {AUDIO_DEBUG && <AudioDebug />}
       <RotateHint />
+      <EntryGate />
       {/* penutup: latar blur + sapaan + sosmed + kembali ke awal */}
       <Outro show={scrolled > 0.93 && !focus} onTop={() => backToStart(reduced)} />
 
@@ -572,6 +575,71 @@ function AudioDebug() {
       {dbg.lines.map((l, i) => (
         <div key={i}>{l}</div>
       ))}
+    </div>
+  )
+}
+
+/**
+ * Layar pembuka. Browser baru mengizinkan suara setelah pengunjung klik/ketuk,
+ * jadi klik "Enter" ini sekaligus menyalakan musik pembuka dan memulai kamera.
+ */
+function EntryGate() {
+  const [gone, setGone] = useState(hasEntered)
+  const [leaving, setLeaving] = useState(false)
+  const [ready, setReady] = useState(isDeskReady)
+  const { progress, active } = useProgress()
+  const btn = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (ready) return
+    const on = () => setReady(true)
+    addEventListener('desk:ready', on)
+    return () => removeEventListener('desk:ready', on)
+  }, [ready])
+  const canEnter = ready && !active
+  useEffect(() => {
+    if (canEnter) btn.current?.focus({ preventScroll: true })
+  }, [canEnter])
+  // halaman dikunci di atas selama layar pembuka tampil
+  useEffect(() => {
+    if (gone) return
+    document.documentElement.classList.add('desk-gated')
+    scrollTo(0, 0)
+    return () => document.documentElement.classList.remove('desk-gated')
+  }, [gone])
+  if (gone) return null
+  const go = () => {
+    if (!canEnter || leaving) return
+    enter()
+    setLeaving(true)
+    document.documentElement.classList.remove('desk-gated')
+    setTimeout(() => setGone(true), 1100)
+  }
+  const pct = canEnter ? 100 : Math.min(96, Math.round(progress))
+  return (
+    <div className={`desk-gate${leaving ? ' out' : ''}`} role="dialog" aria-modal="true" aria-label="Welcome">
+      <div className="desk-gate-in">
+        <p className="desk-gate-eyebrow">My portfolio · {new Date().getFullYear()}</p>
+        <h1>
+          Hi, I'm <em>{profile.short}</em>
+        </h1>
+        <p className="desk-gate-sub">Graphic designer &amp; front-end developer. Come take a seat at my desk.</p>
+        <button ref={btn} className={`desk-gate-btn${canEnter ? ' ready' : ''}`} onClick={go} disabled={!canEnter} aria-label={canEnter ? 'Enter the studio' : `Loading ${pct}%`}>
+          <span className="desk-gate-bar" style={{ transform: `scaleX(${pct / 100})` }} aria-hidden="true" />
+          <span className="desk-gate-label">{canEnter ? 'Enter' : `Loading ${pct}%`}</span>
+          {canEnter && (
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          )}
+        </button>
+        <p className="desk-gate-foot">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+            <path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z" fill="currentColor" />
+            <path d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.9a5.8 5.8 0 0 1 0 8.2" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </svg>
+          Best with sound on
+        </p>
+      </div>
     </div>
   )
 }
