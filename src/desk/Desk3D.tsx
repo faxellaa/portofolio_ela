@@ -858,7 +858,7 @@ export function Desk3D(p: DeskProps) {
 
       {/* gelas matcha latte hangat */}
       <Movable k="matcha">
-      <MatchaGlass reduced={reduced} focused={focus === 'matcha'} onFocus={() => p.onSelect('matcha')} />
+      <MatchaGlass reduced={reduced} focused={focus === 'matcha'} other={!!focus && focus !== 'matcha'} onFocus={() => p.onSelect('matcha')} />
       </Movable>
 
       <Movable k="ipad">

@@ -3,7 +3,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { Html, RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { OBJ, mid } from './scene'
-import { canvasTexture } from './textures'
+import { alphaTextureFrom, canvasTexture, stops } from './textures'
 import { sfx, startPour } from './sound'
 
 
@@ -401,28 +401,32 @@ export function Cactus({ shakeAt }: { shakeAt: number }) {
 
 /** Tekstur asap lembut untuk uap minuman: banyak gumpalan tipis bergradasi halus, tanpa tepi keras. */
 function useSteamTexture() {
-  return useMemo(
-    () =>
-      canvasTexture(256, 512, (g, w, h) => {
-        g.clearRect(0, 0, w, h)
-        const N = 150
-        for (let i = 0; i < N; i++) {
-          const f = i / N
-          const y = h * 0.92 - f * h * 0.8
-          const x = w / 2 + Math.sin(f * 7.5) * w * 0.12 + Math.sin(f * 19 + 1) * w * 0.03
-          const r = w * (0.1 + f * 0.2)
-          // makin ke atas makin tipis
-          const a = 0.06 * (1 - f * 0.55)
-          const grad = g.createRadialGradient(x, y, 0, x, y, r)
-          grad.addColorStop(0, `rgba(255,255,255,${a})`)
-          grad.addColorStop(0.45, `rgba(255,255,255,${a * 0.45})`)
-          grad.addColorStop(1, 'rgba(255,255,255,0)')
-          g.fillStyle = grad
-          g.fillRect(x - r, y - r, r * 2, r * 2)
+  return useMemo(() => {
+    const w = 256
+    const h = 512
+    const A = new Float32Array(w * h)
+    const N = 150
+    for (let i = 0; i < N; i++) {
+      const f = i / N
+      const cy = h * 0.92 - f * h * 0.8
+      const cx = w / 2 + Math.sin(f * 7.5) * w * 0.12 + Math.sin(f * 19 + 1) * w * 0.03
+      const r = w * (0.1 + f * 0.2)
+      // makin ke atas makin tipis
+      const a = 0.06 * (1 - f * 0.55)
+      const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(w - 1, Math.ceil(cx + r))
+      const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(h - 1, Math.ceil(cy + r))
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r
+          if (d >= 1) continue
+          const v = a * stops(d, [[0, 1], [0.45, 0.45], [1, 0]])
+          const k = y * w + x
+          A[k] += v * (1 - A[k])
         }
-      }).tex,
-    [],
-  )
+      }
+    }
+    return alphaTextureFrom(w, h, [255, 255, 255], A)
+  }, [])
 }
 
 type Step = 'water' | 'ice' | 'matcha' | 'milk' | 'stir'
@@ -619,7 +623,34 @@ const POUR: Record<Exclude<Step, 'stir' | 'ice'>, { spout: [number, number]; til
  * Klik = seruput (5 kali habis). Kalau kosong, tekan & tahan untuk bikin lagi:
  * termos air panas → teh matcha → susu segar → diaduk sendok → jadi!
  */
-export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; focused: boolean; onFocus: () => void }) {
+const _mc = new THREE.Vector3()
+const _md = new THREE.Vector3()
+const _mo = new THREE.Vector3()
+type FadeData = { o0: number; t0: boolean; last: number }
+/** kalikan opacity semua material dengan f; nilai yang diubah kode lain (uap, es) ikut terbaca ulang */
+function applyFade(g: THREE.Object3D, f: number) {
+  g.traverse((o) => {
+    const mats = (o as THREE.Mesh).material
+    if (!mats) return
+    for (const m of Array.isArray(mats) ? mats : [mats]) {
+      const u = m.userData as { fade?: FadeData }
+      if (!u.fade) u.fade = { o0: m.opacity, t0: m.transparent, last: m.opacity }
+      const d = u.fade
+      if (m.opacity !== d.last) d.o0 = m.opacity
+      const wantT = f < 1 ? true : d.t0
+      if (m.transparent !== wantT) {
+        m.transparent = wantT
+        m.needsUpdate = true
+      }
+      m.opacity = d.o0 * f
+      d.last = m.opacity
+    }
+  })
+}
+export function MatchaGlass({ reduced, focused, other, onFocus }: { reduced: boolean; focused: boolean; other: boolean; onFocus: () => void }) {
+  // saat kamera fokus ke benda lain dan gelas ini menghalangi pandangan, gelas memudar
+  const root = useRef<THREE.Group>(null)
+  const fade = useRef(1)
   const M = OBJ.matcha
   const steam = useSteamTexture()
   const wisps = useRef<THREE.Mesh[]>([])
@@ -883,6 +914,24 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
       m.position.set(M.cx + x, y + (1 - fall) * 10, M.cz + z)
       m.rotation.set(r * 0.25 + (1 - fall) * 2 + bob * 0.6, r + t * 0.05 * (i % 2 ? 1 : -1), r * 0.2)
     })
+    // gelas menghalangi? cek jarak pusat gelas ke garis pandang kamera
+    const g = root.current
+    if (g) {
+      let goal = 1
+      if (other) {
+        const c = g.localToWorld(_mc.set(M.cx, M.h / 2, M.cz))
+        camera.getWorldDirection(_md)
+        const tt = _mo.copy(c).sub(camera.position).dot(_md)
+        const dist = _mo.copy(camera.position).addScaledVector(_md, tt).distanceTo(c)
+        if (tt > 0 && tt < 90 && dist < 8) goal = 0
+      }
+      const f0 = fade.current
+      fade.current += (goal - fade.current) * Math.min(1, dt * 5)
+      if (Math.abs(goal - fade.current) < 0.003) fade.current = goal
+      const f = fade.current
+      g.visible = f > 0.01
+      if (f !== f0 || f < 1) applyFade(g, f)
+    }
   })
 
   const down = (e: ThreeEvent<PointerEvent>) => {
@@ -928,7 +977,7 @@ export function MatchaGlass({ reduced, focused, onFocus }: { reduced: boolean; f
           : null)
 
   return (
-    <group>
+    <group ref={root}>
       {/* tatakan kayu bundar */}
       <mesh geometry={coasterGeo} position={[M.cx, 0, M.cz]} castShadow receiveShadow>
         <meshStandardMaterial color="#A9754A" roughness={0.6} />

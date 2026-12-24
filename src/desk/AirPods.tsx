@@ -1,3 +1,4 @@
+import { alphaTexture, stops } from './textures'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -87,19 +88,15 @@ function seamCap(y: number, cups = false) {
 
 /** Bayangan kontak lembut (radial) supaya benda menempel di meja, tidak melayang. */
 function useBlob() {
-  return useMemo(() => {
-    const c = document.createElement('canvas')
-    c.width = c.height = 128
-    const g = c.getContext('2d')!
-    const r = g.createRadialGradient(64, 64, 4, 64, 64, 62)
-    r.addColorStop(0, 'rgba(0,0,0,0.55)')
-    r.addColorStop(0.5, 'rgba(0,0,0,0.22)')
-    r.addColorStop(1, 'rgba(0,0,0,0)')
-    g.fillStyle = r
-    g.fillRect(0, 0, 128, 128)
-    const t = new THREE.CanvasTexture(c)
-    return t
-  }, [])
+  return useMemo(
+    () =>
+      alphaTexture(128, 128, [0, 0, 0], (x, y) => {
+        const d = Math.hypot(x - 64, y - 64)
+        if (d <= 4) return 0.55
+        return stops((d - 4) / 58, [[0, 0.55], [0.5, 0.22], [1, 0]])
+      }),
+    [],
+  )
 }
 function Blob({ tex, at, sx, sz, rot = 0, o = 1 }: { tex: THREE.Texture; at: [number, number]; sx: number; sz: number; rot?: number; o?: number }) {
   return (

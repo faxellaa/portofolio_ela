@@ -208,7 +208,7 @@ const STYLE: Record<ToolKey, { color: string; width: number; erase?: boolean }> 
   pencil: { color: 'rgba(60,60,66,.85)', width: 3 },
   pen: { color: '#1B2A4A', width: 3.4 },
   marker: { color: 'rgba(250,226,70,.32)', width: 24 },
-  eraser: { color: '#000', width: 34, erase: true },
+  eraser: { color: '#000', width: 60, erase: true },
 }
 
 /* ---------------------------------------------------------------- isi tempat pensil (pajangan) */

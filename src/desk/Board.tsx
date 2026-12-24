@@ -3,7 +3,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { OBJ, mid, size } from './scene'
-import { canvasTexture, cover, img, wrapText } from './textures'
+import { alphaTexture, canvasTexture, cover, img, stops, wrapText } from './textures'
 import { COMPOSE, NOTE_COLORS, NOTE_SIZE, addNote, clampNote, moveNote, useNotes, type Note } from './store'
 import { LiveGuard } from './LiveGuard'
 import { sfx } from './sound'
@@ -240,17 +240,10 @@ function starGeo(R: number, r: number, t: number) {
 }
 /** Cahaya bulat lembut (dipakai untuk pendar di dinding di belakang tiap bintang). */
 function glowTex() {
-  return canvasTexture(128, 128, (g) => {
-    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-    // pendar lebih lebar & lembut: inti terang lalu memudar jauh
-    gr.addColorStop(0, 'rgba(255,214,150,1)')
-    gr.addColorStop(0.12, 'rgba(255,200,130,0.6)')
-    gr.addColorStop(0.4, 'rgba(255,190,115,0.2)')
-    gr.addColorStop(0.7, 'rgba(255,185,105,0.06)')
-    gr.addColorStop(1, 'rgba(255,180,100,0)')
-    g.fillStyle = gr
-    g.fillRect(0, 0, 128, 128)
-  }).tex
+  // pendar lebih lebar & lembut: inti terang lalu memudar jauh (tanpa kanvas: bebas noise Safari)
+  return alphaTexture(128, 128, [255, 196, 125], (x, y) =>
+    stops(Math.hypot(x - 64, y - 64) / 64, [[0, 1], [0.12, 0.6], [0.4, 0.2], [0.7, 0.06], [1, 0]]),
+  )
 }
 
 /**

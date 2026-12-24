@@ -67,3 +67,50 @@ export function wrapText(g: CanvasRenderingContext2D, text: string, x: number, y
   if (line) g.fillText(line, x, y)
   return y + lineH
 }
+
+/**
+ * Tekstur warna rata + alpha dihitung langsung (tanpa kanvas 2D).
+ * Safari menambahkan noise anti-pelacakan ke isi kanvas; di piksel yang hampir transparan
+ * (asap, pendar) noise itu jadi bintik warna-warni. Tekstur ini kebal karena tidak lewat kanvas.
+ * `alpha(x, y)` memakai koordinat gaya kanvas (y = 0 di atas), nilai 0..1.
+ */
+export function alphaTexture(w: number, h: number, rgb: [number, number, number], alpha: (x: number, y: number) => number) {
+  const data = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) {
+    const row = (h - 1 - y) * w * 4
+    for (let x = 0; x < w; x++) {
+      const i = row + x * 4
+      data[i] = rgb[0]
+      data[i + 1] = rgb[1]
+      data[i + 2] = rgb[2]
+      data[i + 3] = Math.round(Math.max(0, Math.min(1, alpha(x + 0.5, y + 0.5))) * 255)
+    }
+  }
+  return finishData(data, w, h)
+}
+/** Sama seperti alphaTexture, tapi dari array alpha (0..1, baris atas dulu) yang sudah dihitung. */
+export function alphaTextureFrom(w: number, h: number, rgb: [number, number, number], a: Float32Array) {
+  return alphaTexture(w, h, rgb, (x, y) => a[Math.floor(y) * w + Math.floor(x)])
+}
+function finishData(data: Uint8Array, w: number, h: number) {
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.magFilter = THREE.LinearFilter
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.generateMipmaps = true
+  tex.anisotropy = 8
+  tex.needsUpdate = true
+  return tex
+}
+/** Interpolasi linear di antara titik henti [posisi 0..1, nilai], seperti color stop gradien. */
+export function stops(t: number, s: [number, number][]) {
+  if (t <= s[0][0]) return s[0][1]
+  for (let i = 1; i < s.length; i++) {
+    if (t <= s[i][0]) {
+      const [p0, v0] = s[i - 1]
+      const [p1, v1] = s[i]
+      return v0 + ((t - p0) / (p1 - p0)) * (v1 - v0)
+    }
+  }
+  return s[s.length - 1][1]
+}

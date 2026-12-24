@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { BRICK, DESK, OBJ } from './scene'
-import { canvasTexture } from './textures'
+import { alphaTexture, canvasTexture, stops } from './textures'
 import { Movable } from './Movable'
 import { EDIT } from './layout'
 
@@ -332,19 +332,12 @@ function Bookshelf({ night }: { night: boolean }) {
   const wash = useMemo(() => {
     // gradasi cahaya: terang di tepi rak, memudar menjauh; ujung kiri-kanan juga memudar halus
     const mk = (fromTop: boolean) =>
-      canvasTexture(256, 256, (g, w, h) => {
+      alphaTexture(256, 256, [255, 190, 115], (x, y) => {
         // gradasi lonjong dari tepi rak: memudar ke bawah/atas dan ke kiri-kanan, tanpa tepi keras
-        g.translate(w / 2, fromTop ? 0 : h)
-        g.scale(w / 2 / 100, h / 100)
-        const r = g.createRadialGradient(0, 0, 0, 0, 0, 100)
-        r.addColorStop(0, 'rgba(255,196,120,0.8)')
-        r.addColorStop(0.2, 'rgba(255,190,115,0.5)')
-        r.addColorStop(0.5, 'rgba(255,185,110,0.18)')
-        r.addColorStop(0.8, 'rgba(255,180,100,0.04)')
-        r.addColorStop(1, 'rgba(255,180,100,0)')
-        g.fillStyle = r
-        g.fillRect(-100, -100, 200, 200)
-      }).tex
+        const dx = (x - 128) / 128
+        const dy = (fromTop ? y : 256 - y) / 256
+        return stops(Math.hypot(dx, dy), [[0, 0.8], [0.2, 0.5], [0.5, 0.18], [0.8, 0.04], [1, 0]])
+      })
     return { down: mk(true), up: mk(false) }
   }, [])
   return (
