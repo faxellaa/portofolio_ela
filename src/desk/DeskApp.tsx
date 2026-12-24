@@ -537,9 +537,10 @@ function Outro({ show, onTop }: { show: boolean; onTop: () => void }) {
   return (
     <section className={`desk-outro${show ? ' on' : ''}`} aria-hidden={!show}>
       <div className="desk-outro-in">
-        <p className="desk-outro-eyebrow">Thanks for stopping by</p>
-        <h2>Let&apos;s make something <em>together.</em></h2>
-        <p className="desk-outro-sub">Open for freelance web &amp; design work. Say hi anywhere.</p>
+        <h2>
+          That&apos;s my <em>desk.</em>
+        </h2>
+        <p className="desk-outro-sub">Got a project, or just want to say hi? Find me here.</p>
         <ul className="desk-outro-social">
           {SOCIAL.map((s) => {
             const c = profile.contacts.find((x) => x.label === s.label)
@@ -633,8 +634,7 @@ function EntryGate() {
   const [gone, setGone] = useState(hasEntered)
   const [leaving, setLeaving] = useState(false)
   const [ready, setReady] = useState(isDeskReady)
-  const { progress, active } = useProgress()
-  const btn = useRef<HTMLButtonElement>(null)
+  const { active } = useProgress()
   useEffect(() => {
     if (ready) return
     const on = () => setReady(true)
@@ -671,19 +671,51 @@ function EntryGate() {
     setTimeout(() => setGone(true), 1100)
   }
   goRef.current = go
-  const pct = canEnter ? 100 : Math.min(96, Math.round(progress))
   return (
     <div className={`desk-gate${leaving ? ' out' : ''}`} role="dialog" aria-modal="true" aria-label="Welcome">
       <div className="desk-gate-in">
-        <p className="desk-gate-eyebrow">{profile.name}</p>
         <h1 className="desk-gate-name">
-          Welcome to my <em>desk.</em>
+          Hi, welcome to my <em>desk.</em>
         </h1>
-        <button ref={btn} className="desk-gate-enter" onClick={go} disabled={!canEnter} style={{ ['--p' as string]: pct / 100 }}>
-          {canEnter ? 'Enter' : `Loading ${pct}%`}
-        </button>
+        {/* selama memuat: kaktus kecil bergoyang; setelah siap: tombol Enter */}
+        <div className="desk-gate-slot">
+          {canEnter ? (
+            <button className="desk-gate-enter" onClick={go}>
+              Enter
+            </button>
+          ) : (
+            <CactusLoader />
+          )}
+        </div>
       </div>
+      <p className="desk-gate-credit">Design concept by {profile.name}</p>
     </div>
+  )
+}
+
+/** Animasi memuat: kaktus berbunga (seperti kaktus di kalender meja) yang bergoyang pelan. */
+function CactusLoader() {
+  return (
+    <svg className="desk-cactus" viewBox="0 0 48 60" width="46" height="58" role="img" aria-label="Loading">
+      <g className="desk-cactus-plant">
+        <path d="M18 31H13.5V23.5M30 27.5h4.5V20" fill="none" stroke="#6DAF6B" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="17.5" y="13" width="13" height="31" rx="6.5" fill="#6DAF6B" />
+        <path d="M24 16v26M20.8 18v22M27.2 18v22" stroke="#86C384" strokeWidth="0.9" strokeLinecap="round" />
+        <circle cx="21.6" cy="26.5" r="1.05" fill="#24321F" />
+        <circle cx="26.4" cy="26.5" r="1.05" fill="#24321F" />
+        <ellipse cx="20.2" cy="29.2" rx="1.3" ry="0.75" fill="#F39AB5" opacity="0.8" />
+        <ellipse cx="27.8" cy="29.2" rx="1.3" ry="0.75" fill="#F39AB5" opacity="0.8" />
+        <path d="M22.9 28.6q1.1 1 2.2 0" fill="none" stroke="#24321F" strokeWidth="0.8" strokeLinecap="round" />
+        <g className="desk-cactus-flower">
+          {[0, 72, 144, 216, 288].map((a) => (
+            <circle key={a} cx={24 + 2.6 * Math.sin((a * Math.PI) / 180)} cy={11 - 2.6 * Math.cos((a * Math.PI) / 180)} r="2.2" fill="#F39AB5" />
+          ))}
+          <circle cx="24" cy="11" r="1.5" fill="#FFD36E" />
+        </g>
+      </g>
+      <path d="M11 42.5h26a1.5 1.5 0 0 1 1.5 1.5v1.5a1.5 1.5 0 0 1-1.5 1.5H11a1.5 1.5 0 0 1-1.5-1.5V44a1.5 1.5 0 0 1 1.5-1.5z" fill="#D98A5F" />
+      <path d="M12 47h24l-3 11H15z" fill="#C9774E" />
+    </svg>
   )
 }
 

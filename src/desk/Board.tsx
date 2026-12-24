@@ -318,7 +318,15 @@ function FairyLights({ night }: { night: boolean }) {
   const btn = useRef<THREE.Mesh>(null)
   const ledMat = useRef<THREE.MeshBasicMaterial>(null)
   const mix = useRef(night ? 1 : 0)
-  const [mode, setMode] = useState(0)
+  // seperti lampu lain: nyala otomatis saat malam, padam saat siang (tombol tetap bisa mengubahnya)
+  const [mode, setMode] = useState(night ? 0 : OFF)
+  const lastOn = useRef(0)
+  useEffect(() => {
+    setMode(night ? lastOn.current : OFF)
+  }, [night])
+  useEffect(() => {
+    if (mode !== OFF) lastOn.current = mode
+  }, [mode])
   const [hover, setHover] = useState(false)
   const [toast, setToast] = useState(0)
   const press = useRef(0)
