@@ -418,7 +418,7 @@ export default function DeskApp() {
               <section key={i} className="desk-intro-cue" style={{ opacity: cueReady ? o : 0, visibility: cueReady && o > 0.01 ? 'visible' : 'hidden' }}>
                 <h2 className="sr-only">{b.big}</h2>
                 <p className="sr-only">{b.small}</p>
-                <span className="desk-scrollcue"><TrackpadCue />Scroll to explore</span>
+                <span className="desk-scrollcue">Scroll to explore</span>
               </section>
             )
           return (
@@ -677,27 +677,6 @@ function RotateHint() {
       <p className="desk-rotate-title">Rotate your phone</p>
       <p className="desk-rotate-sub">This desk is best explored in landscape.</p>
     </div>
-  )
-}
-
-function TrackpadCue() {
-  return (
-    <svg className="desk-pad" viewBox="0 0 64 48" aria-hidden="true">
-      <rect x="4" y="4" width="56" height="40" rx="8" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.85" />
-      <g className="desk-pad-hand">
-        {/* jejak usapan */}
-        <path d="M28 9v5M34 9v5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" className="desk-pad-trail" />
-        {/* dua jari + telapak */}
-        <path
-          d="M26.5 30V16.5a2 2 0 0 1 4 0V26M30.5 26V15.5a2 2 0 0 1 4 0V27M34.5 27v-3a2 2 0 0 1 4 0v5.5c0 5-3.2 9-8 9h-1.5c-3.6 0-5.6-2-7.2-4.8l-2.3-4a1.9 1.9 0 0 1 3.1-2.1l1.9 2.4"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
-    </svg>
   )
 }
 
