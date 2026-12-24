@@ -656,6 +656,15 @@ html[data-desk='night'] .desk-dl { color: rgba(240, 236, 226, 0.85); }
 }
 .cal-arrow:hover { background: #fff; color: #1B2A4A; border-color: #fff; text-shadow: none; }
 .cal-arrow:focus-visible, .cal-plus:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.desk-dock.music .cal-nav b { min-width: 190px; }
+.music-toggle {
+  position: relative; align-self: center; padding: 6px 2px; border: 0; background: none; cursor: pointer; color: rgba(255, 255, 255, 0.9);
+  font: 500 11px Manrope, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.music-toggle::after { content: ''; position: absolute; left: 0; right: 0; bottom: 1px; height: 1px; background: currentColor; transform: scaleX(0.3); transition: transform 0.35s ease; }
+.music-toggle:hover { color: #fff; }
+.music-toggle:hover::after { transform: scaleX(1); }
+.music-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .desk-dock.cal .desk-dock-hint { display: block; text-align: center; padding: 0; color: rgba(255, 255, 255, 0.85); font: 400 11px Manrope, sans-serif; letter-spacing: 0.08em; }
 .desk-dock.cal .cal-day { padding: 4px 0 0; text-align: center; justify-items: center; font: 400 13px Manrope, sans-serif; }
 .desk-dock.cal .cal-day > b { font-weight: 600; letter-spacing: 0.04em; }
@@ -767,7 +776,9 @@ html.desk-gated, html.desk-gated body { overflow: hidden; }
 .desk-gate.out { opacity: 0; pointer-events: none; backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); }
 .desk-gate-in { display: grid; justify-items: center; gap: 30px; animation: desk-gate-rise 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; transition: transform 1s cubic-bezier(0.4, 0, 0.2, 1); }
 .desk-gate.out .desk-gate-in { transform: translateY(-12px); }
-.desk-gate-name { margin: 0; font: 400 clamp(34px, 4.6vw, 60px) / 1.05 'Instrument Serif', Georgia, serif; letter-spacing: -0.005em; }
+.desk-gate-eyebrow { margin: 0 0 -12px; font: 500 11px Manrope, sans-serif; letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.7; }
+.desk-gate-name { margin: 0; font: 400 clamp(40px, 5.6vw, 76px) / 1.02 'Instrument Serif', Georgia, serif; letter-spacing: -0.01em; }
+.desk-gate-name em { font-style: italic; color: #F6D9A8; }
 /* tombol teks, sama gayanya dengan "Back to the start" */
 .desk-gate-enter {
   position: relative; padding: 8px 2px; border: 0; background: none; cursor: pointer; color: rgba(255, 255, 255, 0.85);
