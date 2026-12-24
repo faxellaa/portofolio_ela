@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { Html } from '@react-three/drei'
 import { LiveGuard } from './LiveGuard'
 import * as THREE from 'three'
-import { OBJ } from './scene'
+import { OBJ, SCREEN_HD } from './scene'
 import { roundedPlane, slab } from './geo'
 import { canvasTexture } from './textures'
 
@@ -88,8 +88,10 @@ export function Ipad({ screen, live }: { screen: THREE.Texture; live?: ReactNode
         </group>
         {live && (
           <group position={[0, p.t + 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <Html transform distanceFactor={IPAD_DF} zIndexRange={[15, 0]}>
-              <LiveGuard>{live}</LiveGuard>
+            <Html transform distanceFactor={IPAD_DF / SCREEN_HD} zIndexRange={[15, 0]}>
+              <div style={{ zoom: SCREEN_HD }}>
+                <LiveGuard>{live}</LiveGuard>
+              </div>
             </Html>
           </group>
         )}

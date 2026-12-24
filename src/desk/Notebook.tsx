@@ -563,8 +563,15 @@ export function NotebookSet({ tool, active, clearAt, onSelect }: { tool: ToolKey
     raycaster.setFromCamera(pointer, camera)
     if (!raycaster.ray.intersectPlane(plane, hit)) return
     const lift = pressing.current ? 0 : tool === 'eraser' ? 0.6 : 0.9
+    // titik kursor di dunia → koordinat lokal grup induk (buku bisa sudah digeser/diputar di mode edit),
+    // supaya ujung alat tepat di bawah kursor
     const want = new THREE.Vector3(hit.x, TOP + lift, hit.z)
-    g.position.lerp(want, 1 - Math.pow(0.000001, dt))
+    if (g.parent) {
+      g.parent.updateWorldMatrix(true, false)
+      g.parent.worldToLocal(want)
+    }
+    // saat menulis langsung menempel (tanpa jeda), saat melayang sedikit dihaluskan
+    g.position.lerp(want, pressing.current ? 1 : 1 - Math.pow(0.000001, dt))
   })
 
   const pageDown = (e: ThreeEvent<PointerEvent>) => {

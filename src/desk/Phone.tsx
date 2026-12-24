@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { Html } from '@react-three/drei'
 import { LiveGuard } from './LiveGuard'
 import * as THREE from 'three'
-import { OBJ } from './scene'
+import { OBJ, SCREEN_HD } from './scene'
 import { carbonTexture, roundedPlane, slab } from './geo'
 
 export const PHONE_PX = { w: 360, h: 782 }
@@ -118,8 +118,11 @@ export function PhoneOnStand({ screen, live }: { screen: THREE.Texture; live?: R
           <meshPhysicalMaterial color="#000" transparent opacity={0.1} roughness={0.04} clearcoat={1} depthWrite={false} />
         </mesh>
         {live && (
-          <Html transform distanceFactor={PHONE_DF} position={[0, p.h / 2, 0.02]} zIndexRange={[15, 0]}>
-            <LiveGuard>{live}</LiveGuard>
+          // HD: chat dirender 2× lebih besar lalu diperkecil, supaya tetap tajam
+          <Html transform distanceFactor={PHONE_DF / SCREEN_HD} position={[0, p.h / 2, 0.02]} zIndexRange={[15, 0]}>
+            <div style={{ zoom: SCREEN_HD }}>
+              <LiveGuard>{live}</LiveGuard>
+            </div>
           </Html>
         )}
       </group>

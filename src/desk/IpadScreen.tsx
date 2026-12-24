@@ -33,7 +33,8 @@ export function IpadScreen({ onExit }: { onExit: () => void }) {
   )
   const goFolder = (id?: string) => {
     try {
-      sessionStorage.setItem('desk-return', 'top')
+      // ingat posisi scroll meja, supaya kembali ke bab yang sama
+      sessionStorage.setItem('desk-return', String(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)))
     } catch {
       /* abaikan */
     }

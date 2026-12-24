@@ -445,6 +445,8 @@ kbd { font: 600 11px Manrope, sans-serif; border: 1px solid currentColor; border
 @keyframes wa-dot { 50% { opacity: 0.3; transform: translateY(-3px); } }
 .wa-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-top: 4px; }
 .wa-chips button { min-height: 38px; padding: 0 14px; border: 1.5px solid #25a35a; border-radius: 999px; background: #fff; color: #128c4a; font: 600 14px -apple-system, Manrope, sans-serif; cursor: pointer; }
+.wa-go { display: block; margin: 0 10px 8px; padding: 10px 0; border-radius: 20px; background: #25d366; color: #fff; text-align: center; font: 600 14px -apple-system, Manrope, sans-serif; text-decoration: none; }
+.wa-go:active { background: #1fb457; }
 .wa-input { display: flex; gap: 8px; align-items: center; padding: 8px 10px 26px; background: #f6f5f3; border-top: 1px solid #e2e0dc; }
 .wa-input input { flex: 1; min-height: 40px; padding: 0 14px; border: 1px solid #ddd; border-radius: 20px; background: #fff; font: 15px -apple-system, Manrope, sans-serif; outline: none; }
 .wa-input button { width: 42px; height: 42px; border: 0; border-radius: 50%; background: #25d366; display: grid; place-items: center; cursor: pointer; }

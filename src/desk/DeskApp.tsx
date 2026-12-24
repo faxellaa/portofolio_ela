@@ -94,9 +94,13 @@ export default function DeskApp() {
     // reload selalu mulai dari awal (animasi pembukaan), kecuali balik dari halaman proyek
     try {
       if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
-      if (sessionStorage.getItem('desk-return') === 'top') {
-        sessionStorage.removeItem('desk-return')
-        requestAnimationFrame(() => scrollTo(0, document.documentElement.scrollHeight))
+      const back = sessionStorage.getItem('desk-return')
+      sessionStorage.removeItem('desk-return')
+      const ratio = back === null ? NaN : Number(back)
+      if (Number.isFinite(ratio) && ratio > 0) {
+        // kembali ke bab yang sama seperti saat meninggalkan meja (bukan ke bagian penutup)
+        const go = () => scrollTo(0, ratio * (document.documentElement.scrollHeight - innerHeight))
+        requestAnimationFrame(() => requestAnimationFrame(go))
       } else scrollTo(0, 0)
     } catch {
       /* abaikan */

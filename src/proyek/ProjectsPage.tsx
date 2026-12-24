@@ -74,14 +74,8 @@ export default function ProjectsPage() {
     return () => removeEventListener('keydown', onKey)
   }, [look, open])
 
-  const backToDesk = () => {
-    try {
-      sessionStorage.setItem('desk-return', 'top')
-    } catch {
-      /* abaikan */
-    }
-    navigate('/')
-  }
+  // posisi meja yang diingat saat membuka folder ini tetap dipakai (kembali ke bab asal)
+  const backToDesk = () => navigate('/')
 
   return (
     <div className="fd-desktop">
@@ -137,6 +131,7 @@ export default function ProjectsPage() {
               <p>More</p>
               <button onClick={backToDesk}>↩ Back to the desk</button>
               <a href={profile.contacts.find((c) => c.label === 'WhatsApp')?.url} target="_blank" rel="noreferrer">💬 Order via WhatsApp</a>
+              <a href={`mailto:${profile.email}?subject=${encodeURIComponent('Project inquiry via your portfolio')}`}>✉️ Order via Email</a>
             </div>
           </aside>
 

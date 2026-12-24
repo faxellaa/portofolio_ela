@@ -7,6 +7,9 @@ export type V3 = [number, number, number]
 
 export const DESK = { w: 140, d: 70, thick: 3 }
 
+/** layar web di MacBook/iPhone dirender sekian kali lebih besar lalu diperkecil (lebih tajam) */
+export const SCREEN_HD = 2
+
 /** pola wallpaper bata di dinding: ukuran bata (cm) & titik awal ubin (kiri-bawah dinding) */
 export const BRICK = { w: 20, h: 8.2, cols: 3, rows: 8, x0: DESK.w / 2 - 300, y0: 60 - 150 }
 

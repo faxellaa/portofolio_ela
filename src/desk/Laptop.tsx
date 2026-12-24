@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { Html } from '@react-three/drei'
 import { LiveGuard } from './LiveGuard'
 import * as THREE from 'three'
-import { LID_DEG, OBJ, STAND_TILT } from './scene'
+import { LID_DEG, OBJ, STAND_TILT, SCREEN_HD } from './scene'
 import { MAT, roundedPlane, slab } from './geo'
 import { canvasTexture } from './textures'
 
@@ -223,8 +223,11 @@ export function LaptopOnStand({ screen, live }: { screen: THREE.Texture; live?: 
               <meshStandardMaterial color="#1A2230" roughness={0.1} metalness={0.5} />
             </mesh>
             {live && (
-              <Html transform distanceFactor={10} position={[0, m.scrY, 0.03]} zIndexRange={[15, 0]}>
-                <LiveGuard>{live}</LiveGuard>
+              // HD: isi web dirender 2× lebih besar lalu diperkecil, supaya teks tetap tajam saat di-zoom
+              <Html transform distanceFactor={10 / SCREEN_HD} position={[0, m.scrY, 0.03]} zIndexRange={[15, 0]}>
+                <div style={{ zoom: SCREEN_HD }}>
+                  <LiveGuard>{live}</LiveGuard>
+                </div>
               </Html>
             )}
           </group>

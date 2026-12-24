@@ -100,7 +100,8 @@ const HIRE_MAIL = `mailto:${profile.email}?subject=${encodeURIComponent('Work in
 /** Buka folder proyek (halaman Finder, sama seperti dari iPad). */
 function openProjects() {
   try {
-    sessionStorage.setItem('desk-return', 'top')
+    // ingat posisi scroll meja, supaya kembali ke bab yang sama
+    sessionStorage.setItem('desk-return', String(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)))
   } catch {
     /* abaikan */
   }

@@ -17,6 +17,7 @@ export function PhoneChat({ onExit }: { onExit: () => void }) {
   const [typing, setTyping] = useState(true)
   const [topic, setTopic] = useState('')
   const [text, setText] = useState('')
+  const [waUrl, setWaUrl] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const id = useRef(0)
   const add = (from: Msg['from'], t: string) => setMsgs((m) => [...m, { id: id.current++, from, text: t, at: now() }])
@@ -56,8 +57,13 @@ export function PhoneChat({ onExit }: { onExit: () => void }) {
     const mine = [...msgs.filter((m) => m.from === 'me').map((m) => m.text), t]
     const body = `Hi Ela!${topic && topic !== 'Just a question' ? `\nI'd like to order: ${topic}` : ''}\n\n${mine.filter((m) => !TOPICS.includes(m)).join('\n')}`
     // dibuka langsung di tangan klik supaya tidak diblokir browser
-    window.open(`${WA}?text=${encodeURIComponent(body)}`, '_blank', 'noopener')
-    elaSays(["Your message is open in my WhatsApp ✅ just hit send there!"], 900)
+    const url = `${WA}?text=${encodeURIComponent(body)}`
+    setWaUrl(url)
+    // Safari kadang menolak window.open dengan opsi "noopener" → buka tab biasa, putuskan opener,
+    // dan kalau tetap diblokir, pindah langsung ke WhatsApp di tab ini
+    const w = window.open(url, '_blank')
+    if (w) w.opener = null
+    elaSays(["Your message is ready in my WhatsApp ✅ just hit send there! If it didn't open, tap the green button below."], 900)
   }
 
   return (
@@ -110,6 +116,11 @@ export function PhoneChat({ onExit }: { onExit: () => void }) {
           </div>
         )}
       </div>
+      {waUrl && (
+        <a className="wa-go" href={waUrl} target="_blank" rel="noopener noreferrer">
+          Open in WhatsApp ↗
+        </a>
+      )}
       <form className="wa-input" onSubmit={send}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Message" aria-label="Message to Ela" />
         <button type="submit" aria-label="Send to Ela on WhatsApp" disabled={!text.trim()}>
