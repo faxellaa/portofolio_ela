@@ -23,6 +23,7 @@ import { NotebookSet, PencilHolder } from './Notebook'
 import { Board } from './Board'
 import { Calendar3D } from './Calendar3D'
 import { Room, WallPlates } from './Room'
+import { ChargerCable, MagSafePlug, WallAdapter } from './Charger'
 import { hasEntered, setDeskReady } from './entry'
 import { EDIT, ZERO, layout, movOf, useLayout, type MovKey } from './layout'
 import { EditController, EditGuides, Movable } from './Movable'
@@ -792,6 +793,9 @@ function NightLights({ night, lite, lampTarget, sunTarget, blinds, head }: {
 }
 
 export function Desk3D(p: DeskProps) {
+  // ujung-ujung kabel charger MacBook
+  const portEnd = useRef<THREE.Object3D>(null)
+  const adapterEnd = useRef<THREE.Object3D>(null)
   const { night, reduced, shake, focus } = p
   const macTex = useMacScreen(useScreenDark())
   const ipadTex = useIpadScreen()
@@ -853,7 +857,7 @@ export function Desk3D(p: DeskProps) {
       </Movable>
 
       <Movable k="plates">
-        <WallPlates night={night} onToggle={() => p.onSelect('lamp')} />
+        <WallPlates night={night} onToggle={() => p.onSelect('lamp')} plug={<WallAdapter anchor={adapterEnd} />} />
       </Movable>
 
       {/* papan kesan & pesan */}
@@ -867,8 +871,11 @@ export function Desk3D(p: DeskProps) {
       <Movable k="laptop">
       <Pickable k="laptop" {...pick} labelAt={[70, 38, 22]}>
         <LaptopOnStand screen={macTex} live={p.live === 'laptop' ? <ScreenSite onExit={p.onExit} onGo={p.onGo} /> : undefined} />
+        <MagSafePlug anchor={portEnd} />
       </Pickable>
       </Movable>
+      {/* kabel charger: dari MacBook, menyusur belakang meja, naik ke stop kontak */}
+      <ChargerCable from={portEnd} to={adapterEnd} />
 
 
       {/* gelas matcha latte hangat */}

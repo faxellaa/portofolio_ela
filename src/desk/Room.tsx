@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo , type ReactNode } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { BRICK, DESK, OBJ } from './scene'
@@ -232,7 +232,7 @@ function platePlate(hole: 'round' | 'square') {
 }
 
 /** Saklar lampu & stop kontak di dinding (plat putih). Klik saklar = ganti siang/malam. */
-export function WallPlates({ night, onToggle }: { night: boolean; onToggle: () => void }) {
+export function WallPlates({ night, onToggle, plug }: { night: boolean; onToggle: () => void; plug?: ReactNode }) {
   const round = useMemo(() => platePlate('round'), [])
   const square = useMemo(() => platePlate('square'), [])
   const white = { color: '#F7F6F2', roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.25 }
@@ -273,6 +273,7 @@ export function WallPlates({ night, onToggle }: { night: boolean; onToggle: () =
       </group>
       {/* stop kontak: plat berlubang bulat, ceruk dalam, dua lubang colokan, klip ground */}
       <group position={[100, 28, 0.02]}>
+        {plug}
         <mesh geometry={round} castShadow receiveShadow>
           <meshPhysicalMaterial {...white} />
         </mesh>

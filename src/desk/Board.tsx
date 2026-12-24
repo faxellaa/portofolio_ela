@@ -256,7 +256,9 @@ const LIGHT_MODES = [
   { k: 'blink', label: 'Blink' },
   { k: 'fast', label: 'Fast blink' },
   { k: 'slow', label: 'Slow fade' },
+  { k: 'off', label: 'Off' },
 ] as const
+const OFF = LIGHT_MODES.length - 1
 
 /** Kecerahan 0..1 tiap bintang menurut mode (dua kelompok bergantian seperti lampu tumblr asli). */
 function lightLevel(mode: number, t: number, i: number, ph: number) {
@@ -269,6 +271,7 @@ function lightLevel(mode: number, t: number, i: number, ph: number) {
     case 1: return 0.08 + 0.92 * sq(1.2, 6)
     case 2: return 0.08 + 0.92 * sq(0.34, 8)
     case 3: return 0.12 + 0.88 * (0.5 + 0.5 * Math.sin((t / 3.2 + grp * 0.5) * 2 * Math.PI))
+    case 4: return 0
     default: return 0.92 + 0.08 * Math.sin(t * 1.1 + ph)
   }
 }
@@ -277,7 +280,7 @@ function lightLevel(mode: number, t: number, i: number, ph: number) {
  * Lampu hias bintang (fairy lights) kuning hangat yang menjuntai mengikuti ivy:
  * melengkung di tepi atas lalu turun di kanan, panjangnya tak melebihi daunnya.
  * Ada kotak kontrol kecil di ujung kabel: klik tombolnya untuk ganti mode
- * (nyala terus → kedip → kedip cepat → kedip lambat).
+ * (nyala terus → kedip → kedip cepat → kedip lambat → mati).
  */
 function FairyLights({ night }: { night: boolean }) {
   const { wire, stars, end } = useMemo(() => {
@@ -326,19 +329,21 @@ function FairyLights({ night }: { night: boolean }) {
     stars.forEach((s, i) => {
       const lv = lightLevel(mode, t, i, s.ph)
       const mat = mats.current[i]
-      if (mat) mat.emissiveIntensity = (0.25 + (1.3 + 4.2 * m) * lv)
+      // mati: bohlam benar-benar padam (tanpa sisa cahaya dasar)
+      if (mat) mat.emissiveIntensity = mode === OFF ? 0 : 0.25 + (1.3 + 4.2 * m) * lv
       const h = halos.current[i]
       if (h) h.opacity = (0.16 + 0.2 * m) * lv
     })
     // tombol ditekan masuk sebentar
     press.current = Math.max(0, press.current - dt * 6)
     if (btn.current) btn.current.position.z = 0.42 - press.current * 0.14
-    if (ledMat.current) ledMat.current.color.setScalar(0.4 + 0.6 * lightLevel(mode, t, 0, 0)).multiply(LED_WARM)
+    if (ledMat.current) ledMat.current.color.setScalar(mode === OFF ? 0.12 : 0.4 + 0.6 * lightLevel(mode, t, 0, 0)).multiply(LED_WARM)
   })
   const cycle = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
     press.current = 1
-    sfx.lamp(true)
+    // mode terakhir = mati; klik lagi menyalakan kembali
+    sfx.lamp(mode !== OFF - 1)
     setMode((m) => (m + 1) % LIGHT_MODES.length)
     setToast(performance.now())
   }
