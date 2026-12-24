@@ -341,6 +341,12 @@ export default function DeskApp() {
             gl={{ antialias: false, powerPreference: 'high-performance' }}
             onPointerMissed={() => {
               setHovered(null)
+              // klik meleset saat memegang alat: cukup taruh alatnya, jangan keluar dari buku
+              if (tool) {
+                setTool(null)
+                document.body.style.cursor = ''
+                return
+              }
               if (focus) exit()
             }}
           >

@@ -200,6 +200,8 @@ function EraserModel() {
     </group>
   )
 }
+// ukuran area klik tiap alat (lebar menutup celah ke tetangganya, panjang sedikit lebih dari bendanya)
+const HIT = { pencil: { w: 2, l: 17.4 }, pen: { w: 2, l: 14.6 }, marker: { w: 2.6, l: 13.2 }, eraser: { w: 6.6, l: 3.6 } }
 const MODEL: Record<ToolKey, ComponentType> = { pencil: PencilModel, pen: PenModel, marker: MarkerModel, eraser: EraserModel }
 
 const STYLE: Record<ToolKey, { color: string; width: number; erase?: boolean }> = {
@@ -709,6 +711,26 @@ export function NotebookSet({ tool, active, clearAt, onSelect }: { tool: ToolKey
           </group>
         )
       })}
+      {/* area klik tak terlihat per alat: menutup celah antar alat & tetap ada walau alatnya sedang dipegang,
+          jadi ganti alat / taruh balik tidak pernah meleset keluar fokus */}
+      {(Object.keys(OBJ.tools) as (keyof typeof OBJ.tools)[]).map((k) => {
+        const [x, z, rot] = OBJ.tools[k]
+        const { w, l } = HIT[k]
+        return (
+          <group key={'hit-' + k} position={[x, 0, z]} rotation={[0, rot, 0]}>
+            <mesh position={[0, 0.9, 0.4 - l / 2]} onPointerOver={over(k)} onPointerOut={out} onClick={click(k)}>
+              <boxGeometry args={[w, 1.8, l]} />
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            </mesh>
+          </group>
+        )
+      })}
+      <group position={[OBJ.eraser.cx, 0, OBJ.eraser.cz]} rotation={[0, OBJ.eraser.rot, 0]}>
+        <mesh position={[0, 0.9, 0]} onPointerOver={over('eraser')} onPointerOut={out} onClick={click('eraser')}>
+          <boxGeometry args={[HIT.eraser.w, 1.8, HIT.eraser.l]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      </group>
       {hover && hover !== 'notebook' && hover !== 'eraser' && (hover as string) !== 'pageturn' && <Tip text={`${LABEL[hover]} · pick up`} at={[OBJ.tools[hover as 'pen'][0], 1.2, OBJ.tools[hover as 'pen'][1]]} />}
 
       {/* penghapus */}
