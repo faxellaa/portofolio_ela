@@ -2,14 +2,13 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Canvas } from '@react-three/fiber'
 import { Desk3D } from './Desk3D'
 import { AboutPanel } from './Panels'
-import { MusicDock } from './MusicDock'
 import { FOV, LABEL, LIVE, POSE_FRONT, isTool, type ObjKey, type ToolKey } from './scene'
 import { EditPanel } from './EditPanel'
 import { EDIT } from './layout'
 import { enter, hasEntered, isDeskReady } from './entry'
 import { useProgress } from '@react-three/drei'
 import { audioState, dbg, playIntro, prepareIntro, replayIntro, sfx, unlockAudio, wakeOnVisible } from './sound'
-import { music } from './music'
+import { music, TRACKS } from './music'
 import { addEvent, isOwner, removeEvent, useEvents } from './store'
 import { todayWIB } from './Calendar3D'
 import { navigate } from '../router'
@@ -42,7 +41,7 @@ const BEATS: { k?: ObjKey; side: 'left' | 'right'; tag?: string; big: string; sm
   { side: 'left', big: "Hi, I'm Ela.", small: 'Web developer & graphic designer. Scroll to look around my desk.' },
   { k: 'laptop', side: 'left', tag: '01 · About me', big: 'Get to know me on my MacBook.', small: 'Who I am, my skills, and my experience.', cta: 'Open MacBook' },
   { k: 'board', side: 'right', tag: '02 · Guestbook', big: 'Pin a note on my board.', small: 'Leave a sticky note for me, or tap the clock below to ring it.', cta: 'Write a note' },
-  { k: 'airpods', side: 'left', tag: '03 · Music', big: 'Some music while you browse?', small: 'Five calm instrumental tracks. Just click the AirPods.', cta: 'Play music' },
+  { k: 'airpods', side: 'left', tag: '03 · Music', big: 'Some music while you browse?', small: 'Five calm instrumental tracks. Tap the AirPods to play, tap again for the next one.', cta: 'Play music' },
   { k: 'cv', side: 'right', tag: '04 · Resume', big: 'My resume is in the kraft envelope.', small: 'View it right here or download it.', cta: 'Open resume' },
   { k: 'ipad', side: 'right', tag: '05 · Projects', big: 'My design & web work lives on the iPad.', small: 'Lanyards, tees, posters, all the way to a school website.', cta: 'See projects' },
   { k: 'notebook', side: 'left', tag: '06 · Doodle', big: 'Grab a pencil and doodle in my notebook.', small: 'Pencil, pen, highlighter and eraser are right beside it. Need a break? Stop by the matcha: take a sip, or make a fresh glass yourself, hot or iced.', cta: 'Open notebook', k2: 'matcha', cta2: 'Have a matcha' },
@@ -73,6 +72,9 @@ export default function DeskApp() {
   const [shake, setShake] = useState({ clock: 0, cactus: 0, lamp: 0 })
   const [musicOn, setMusicOn] = useState(false)
   const [musicStarted, setMusicStarted] = useState(false)
+  // nama lagu muncul sebentar tiap kali AirPods diklik
+  const [toast, setToast] = useState({ text: '', at: 0 })
+  const showTrack = (text: string) => setToast({ text, at: performance.now() })
   const [calMonth, setCalMonth] = useState(() => {
     const t = todayWIB()
     return new Date(t.getFullYear(), t.getMonth(), 1)
@@ -257,16 +259,26 @@ export default function DeskApp() {
       }
       if (k === 'idcard') return
       if (k === 'airpods') {
-        // klik lagi = jeda musik & tutup case
-        if (music.playing) {
+        // AirPods = pemutar musik: klik → putar, klik lagi → lagu berikutnya,
+        // setelah lagu terakhir → musik mati & case tertutup
+        const last = TRACKS.length - 1
+        if (music.playing && music.index >= last) {
           sfx.close()
           music.pause()
+          showTrack('Music off')
           return
         }
-        sfx.open()
-        music.play()
+        if (music.playing) {
+          sfx.click()
+          music.next()
+        } else {
+          sfx.open()
+          music.play(music.index >= last ? 0 : music.index)
+        }
+        const t = TRACKS[music.index]
+        showTrack(`♪ ${t.title} · ${music.index + 1}/${TRACKS.length}`)
+        if (!webgl || musicStarted) return
         setMusicStarted(true)
-        if (!webgl) return
         setFocus('airpods')
         setTimeout(() => setFocus((f) => (f === 'airpods' ? null : f)), reduced ? 0 : 1900)
         return
@@ -467,7 +479,7 @@ export default function DeskApp() {
       </nav>
 
       {about && <AboutPanel onClose={() => setAbout(false)} />}
-      {musicStarted && !live && <MusicDock />}
+      <TrackToast text={toast.text} at={toast.at} />
 
       <div className="desk-hint swipe hide">← drag the desk →</div>
       <div className="desk-scroll-space" aria-hidden="true" />
@@ -579,6 +591,22 @@ function AudioDebug() {
   )
 }
 
+/** Nama lagu yang sedang diputar, tampil sebentar di bawah layar setelah AirPods diklik. */
+function TrackToast({ text, at }: { text: string; at: number }) {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    if (!at) return
+    setShow(true)
+    const t = setTimeout(() => setShow(false), 2400)
+    return () => clearTimeout(t)
+  }, [at])
+  return (
+    <p className={`desk-track${show ? ' on' : ''}`} aria-live="polite">
+      {text}
+    </p>
+  )
+}
+
 /**
  * Layar pembuka. Browser baru mengizinkan suara setelah pengunjung klik/ketuk,
  * jadi klik "Enter" ini sekaligus menyalakan musik pembuka dan memulai kamera.
@@ -596,9 +624,19 @@ function EntryGate() {
     return () => removeEventListener('desk:ready', on)
   }, [ready])
   const canEnter = ready && !active
+  // tombol Enter/spasi di keyboard juga bisa masuk (tanpa memaksa fokus yang memunculkan garis tepi)
+  const goRef = useRef<() => void>(() => {})
   useEffect(() => {
-    if (canEnter) btn.current?.focus({ preventScroll: true })
-  }, [canEnter])
+    if (gone) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        goRef.current()
+      }
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [gone])
   // halaman dikunci di atas selama layar pembuka tampil
   useEffect(() => {
     if (gone) return
@@ -614,31 +652,15 @@ function EntryGate() {
     document.documentElement.classList.remove('desk-gated')
     setTimeout(() => setGone(true), 1100)
   }
+  goRef.current = go
   const pct = canEnter ? 100 : Math.min(96, Math.round(progress))
   return (
     <div className={`desk-gate${leaving ? ' out' : ''}`} role="dialog" aria-modal="true" aria-label="Welcome">
       <div className="desk-gate-in">
-        <p className="desk-gate-eyebrow">My portfolio · {new Date().getFullYear()}</p>
-        <h1>
-          Hi, I'm <em>{profile.short}</em>
-        </h1>
-        <p className="desk-gate-sub">Graphic designer &amp; front-end developer. Come take a seat at my desk.</p>
-        <button ref={btn} className={`desk-gate-btn${canEnter ? ' ready' : ''}`} onClick={go} disabled={!canEnter} aria-label={canEnter ? 'Enter the studio' : `Loading ${pct}%`}>
-          <span className="desk-gate-bar" style={{ transform: `scaleX(${pct / 100})` }} aria-hidden="true" />
-          <span className="desk-gate-label">{canEnter ? 'Enter' : `Loading ${pct}%`}</span>
-          {canEnter && (
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          )}
+        <p className="desk-gate-name">{profile.name}</p>
+        <button ref={btn} className="desk-gate-enter" onClick={go} disabled={!canEnter} style={{ ['--p' as string]: pct / 100 }}>
+          {canEnter ? 'Enter' : `Loading ${pct}%`}
         </button>
-        <p className="desk-gate-foot">
-          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-            <path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z" fill="currentColor" />
-            <path d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.4 3.9a5.8 5.8 0 0 1 0 8.2" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-          </svg>
-          Best with sound on
-        </p>
       </div>
     </div>
   )
