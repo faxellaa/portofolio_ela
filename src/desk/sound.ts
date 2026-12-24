@@ -528,7 +528,7 @@ export function audioGraph(): { ctx: AudioContext; bus: GainNode } | null {
 
 /** Putar ulang suara pembuka (dipakai "Back to the start"). */
 export function replayIntro() {
-  playData(renderIntro, 0.5, 'intro')
+  playIntroSound()
 }
 
 /** Saat tab kembali terlihat, coba bangunkan suara (Chrome mengizinkan; Safari menunggu klik). */
@@ -540,10 +540,38 @@ export function wakeOnVisible() {
   if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {})
 }
 
+/**
+ * Suara pembuka dihitung duluan saat halaman masih memuat (tidak butuh AudioContext),
+ * jadi begitu klik pertama / tombol "Back to start", tinggal diputar tanpa jeda.
+ */
+const INTRO_SR = 48000
+let introData: Float32Array | null = null
+let introAB: AudioBuffer | null = null
+const introPCM = () => (introData ??= normalize(renderIntro(INTRO_SR), INTRO_SR))
+export function prepareIntro() {
+  if (!introData) idle(() => void introPCM())
+}
+function playIntroSound() {
+  const c = audio()
+  if (!c || !master || !enabled) return
+  if (!introAB) {
+    const d = introPCM()
+    introAB = c.createBuffer(1, d.length, INTRO_SR)
+    introAB.getChannelData(0).set(d)
+  }
+  const s = c.createBufferSource()
+  s.buffer = introAB
+  s.playbackRate.value = 0.98 + Math.random() * 0.04
+  const g = c.createGain()
+  g.gain.value = 0.5
+  s.connect(g).connect(master)
+  s.start()
+}
+
 let introState: 'idle' | 'waiting' | 'done' = 'idle'
 function introNow() {
   introState = 'done'
-  playData(renderIntro, 0.5, 'intro')
+  playIntroSound()
 }
 /**
  * Suara pembuka saat website dibuka. Browser melarang suara sebelum pengunjung

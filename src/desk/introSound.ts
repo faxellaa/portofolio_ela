@@ -58,7 +58,8 @@ export function renderIntro(sr: number): Float32Array {
       const f = hz(m + det)
       for (let i = 0; i < n; i++) {
         const t = i / sr
-        const env = Math.min(1, t / 0.9) ** 2 * Math.exp(-Math.max(0, t - 1.2) / 0.9)
+        // langsung terdengar (naik cepat 0,12 dtk), bukan mengembang pelan
+        const env = Math.min(1, t / 0.12) * Math.exp(-Math.max(0, t - 1.0) / 0.9)
         out[i] += (Math.sin(2 * Math.PI * f * t) + 0.25 * Math.sin(4 * Math.PI * f * t)) * env * 0.045
       }
     }
@@ -66,12 +67,12 @@ export function renderIntro(sr: number): Float32Array {
 
   // 2) arpeggio kalimba naik: C5 E5 G5 B5 D6, lalu satu nada E6 penutup
   const notes: [number, number, number][] = [
-    [72, 0.35, 0.9],
-    [76, 0.52, 0.8],
-    [79, 0.69, 0.75],
-    [83, 0.86, 0.7],
-    [86, 1.03, 0.7],
-    [88, 1.45, 0.85],
+    [72, 0.03, 0.9],
+    [76, 0.2, 0.8],
+    [79, 0.37, 0.75],
+    [83, 0.54, 0.7],
+    [86, 0.71, 0.7],
+    [88, 1.13, 0.85],
   ]
   for (const [m, at, a] of notes) {
     const f = hz(m)
@@ -96,7 +97,7 @@ export function renderIntro(sr: number): Float32Array {
   let hp = 0
   for (let i = 0; i < n; i++) {
     const t = i / sr
-    const env = Math.sin(Math.PI * Math.min(1, t / 2.4)) ** 2
+    const env = Math.sin(Math.PI * Math.min(1, t / 2.1)) ** 2
     // frekuensi potong naik pelan: dari ~150 Hz ke ~900 Hz
     const cut = 0.02 + 0.1 * Math.min(1, t / 1.6)
     a1 += cut * (rnd() - a1)

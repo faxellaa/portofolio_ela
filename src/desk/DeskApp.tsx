@@ -6,7 +6,7 @@ import { MusicDock } from './MusicDock'
 import { FOV, LABEL, LIVE, POSE_FRONT, isTool, type ObjKey, type ToolKey } from './scene'
 import { EditPanel } from './EditPanel'
 import { EDIT } from './layout'
-import { audioState, dbg, playIntro, replayIntro, sfx, unlockAudio, wakeOnVisible } from './sound'
+import { audioState, dbg, playIntro, prepareIntro, replayIntro, sfx, unlockAudio, wakeOnVisible } from './sound'
 import { music } from './music'
 import { addEvent, isOwner, removeEvent, useEvents } from './store'
 import { todayWIB } from './Calendar3D'
@@ -199,7 +199,8 @@ export default function DeskApp() {
     addEventListener('pageshow', wakeOnVisible)
     addEventListener('focus', wakeOnVisible)
     // suara pembuka; kalau browser memblokir, ia diputar saat klik pertama
-    const t = setTimeout(playIntro, 400)
+    prepareIntro()
+    const t = setTimeout(playIntro, 0)
     return () => {
       clearTimeout(t)
       evs.forEach((ev) => removeEventListener(ev, wake, true))
