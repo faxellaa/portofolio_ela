@@ -558,7 +558,6 @@ function Outro({ show, onTop }: { show: boolean; onTop: () => void }) {
         <button className="desk-totop" tabIndex={show ? 0 : -1} onClick={onTop}>
           Back to the start
         </button>
-        <p className="desk-outro-foot">© {new Date().getFullYear()} Nur Laela Khusniarti · Purwokerto, Indonesia</p>
         <p className="desk-outro-credit">
           Pour sound: “Water Glass Pour” by{' '}
           <a href="https://budgetpixel.com/sfx/water-glass-pour-10ccbe19" target="_blank" rel="noreferrer">BudgetPixel AI</a>, CC BY 4.0
@@ -641,7 +640,28 @@ function EntryGate() {
     addEventListener('desk:ready', on)
     return () => removeEventListener('desk:ready', on)
   }, [ready])
-  const canEnter = ready && !active
+  const loaded = ready && !active
+  // angka 0–100% di bawah kaktus: naik pelan (± 1,6 dtk), berhenti di 92% kalau meja belum siap
+  const [pct, setPct] = useState(0)
+  const loadedRef = useRef(loaded)
+  loadedRef.current = loaded
+  useEffect(() => {
+    if (gone) return
+    let raf = 0
+    let p = 0
+    let last = performance.now()
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000)
+      last = now
+      const cap = loadedRef.current ? 100 : 92
+      p = Math.min(cap, p + dt * (100 / 1.6))
+      setPct(Math.floor(p))
+      if (p < 100) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [gone])
+  const canEnter = loaded && pct >= 100
   // tombol Enter/spasi di keyboard juga bisa masuk (tanpa memaksa fokus yang memunculkan garis tepi)
   const goRef = useRef<() => void>(() => {})
   useEffect(() => {
@@ -684,7 +704,10 @@ function EntryGate() {
               Enter
             </button>
           ) : (
-            <CactusLoader />
+            <div className="desk-gate-load">
+              <CactusLoader />
+              <span className="desk-gate-pct">{pct}%</span>
+            </div>
           )}
         </div>
       </div>

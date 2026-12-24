@@ -788,7 +788,9 @@ html.desk-gated, html.desk-gated body { overflow: hidden; }
 .desk-gate-enter:hover { color: #fff; }
 .desk-gate-enter:hover::after { transform: scaleX(1); }
 /* tempat tombol/loader: tinggi tetap supaya judul tidak bergeser saat berganti */
-.desk-gate-slot { display: grid; place-items: center; height: 60px; }
+.desk-gate-slot { display: grid; place-items: center; height: 84px; }
+.desk-gate-load { display: grid; justify-items: center; gap: 8px; }
+.desk-gate-pct { font: 500 10px Manrope, sans-serif; letter-spacing: 0.22em; color: rgba(255, 255, 255, 0.6); font-variant-numeric: tabular-nums; min-width: 4ch; text-align: center; }
 .desk-cactus { overflow: visible; animation: desk-fade 0.5s ease both; }
 .desk-cactus-plant { transform-box: fill-box; transform-origin: 50% 100%; animation: desk-cactus-sway 1.5s ease-in-out infinite; }
 .desk-cactus-flower { transform-box: fill-box; transform-origin: center; animation: desk-cactus-spin 3s linear infinite; }

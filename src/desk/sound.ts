@@ -204,6 +204,66 @@ function prewarm(c: AudioContext) {
   }
   idle(next)
 }
+/** Seruput sintetis yang lebih alami (tiap varian sedikit beda). */
+function renderSip(sr: number): Float32Array {
+  const dur = 0.78
+  const n = Math.floor(sr * dur)
+  const out = new Float32Array(n)
+  // 1) tarikan udara lewat bibir: noise disaring band-pass yang naik pelan, bergetar halus
+  let x1 = 0
+  let x2 = 0
+  let y1 = 0
+  let y2 = 0
+  let flutter = 0
+  for (let i = 0; i < n; i++) {
+    const t = i / sr
+    if (t > 0.42) break
+    const env = Math.min(1, t / 0.05) * Math.max(0, 1 - Math.max(0, t - 0.26) / 0.16)
+    const w = (2 * Math.PI * (900 + 800 * (t / 0.42))) / sr
+    const al = Math.sin(w) / (2 * 2.2)
+    const x = Math.random() * 2 - 1
+    // band-pass RBJ: b0 = al, b1 = 0, b2 = -al, a1 = -2cos(w), a2 = 1 - al
+    const y = (al * x - al * x2 + 2 * Math.cos(w) * y1 - (1 - al) * y2) / (1 + al)
+    x2 = x1
+    x1 = x
+    y2 = y1
+    y1 = y
+    flutter += 0.002 * (Math.random() * 2 - 1 - flutter)
+    out[i] += y * env * 0.32 * (0.75 + 6 * flutter)
+  }
+  // 2) gelembung cairan: nada pendek yang naik cepat (seperti tetes/gelembung)
+  const drops = 7 + Math.floor(Math.random() * 4)
+  for (let d = 0; d < drops; d++) {
+    const at = 0.05 + Math.random() * 0.3
+    const f0 = 480 + Math.random() * 620
+    const tau = 0.022 + Math.random() * 0.02
+    const amp = 0.18 + Math.random() * 0.16
+    const st = Math.floor(at * sr)
+    let ph = 0
+    for (let k = 0; st + k < n; k++) {
+      const t = k / sr
+      if (t > tau * 6) break
+      const f = f0 * (1 + (0.9 * t) / tau / 6)
+      ph += (2 * Math.PI * f) / sr
+      out[st + k] += Math.sin(ph) * Math.exp(-t / tau) * Math.min(1, t / 0.002) * amp
+    }
+  }
+  // 3) menelan "glek": nada rendah yang turun + klik lembut
+  const gAt = 0.5 + Math.random() * 0.06
+  const gs = Math.floor(gAt * sr)
+  let ph = 0
+  let lp = 0
+  for (let k = 0; gs + k < n; k++) {
+    const t = k / sr
+    if (t > 0.2) break
+    const f = 175 - 80 * Math.min(1, t / 0.1)
+    ph += (2 * Math.PI * f) / sr
+    lp += 0.08 * ((Math.random() * 2 - 1) - lp)
+    out[gs + k] += (Math.sin(ph) * 0.55 + lp * 0.5) * Math.exp(-t / 0.045) * Math.min(1, t / 0.004)
+  }
+  return out
+}
+
 function playData(make: (sr: number) => Float32Array, vol: number, key?: string) {
   const c = audio()
   if (!c || !master || !enabled) return
@@ -382,30 +442,22 @@ export const sfx = {
     o.start(t)
     o.stop(t + 0.08)
   },
-  /** seruput "sluurp" */
+  /** seruput: tarikan udara pelan + gelembung cairan + suara menelan. Pakai rekaman public/sfx/seruput.mp3 kalau ada. */
   sip: () => {
     const c = audio()
     if (!c || !master || !enabled) return
-    const dur = 0.42
-    const len = Math.floor(c.sampleRate * dur)
-    const buf = c.createBuffer(1, len, c.sampleRate)
-    const d = buf.getChannelData(0)
-    for (let i = 0; i < len; i++) {
-      const t = i / len
-      d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * t) * (0.6 + 0.4 * Math.sin(t * 60))
+    const smp = samples['seruput']
+    if (smp && smp !== 'loading') {
+      const src = c.createBufferSource()
+      src.buffer = smp
+      const g = c.createGain()
+      g.gain.value = sampleGain['seruput'] ?? 1
+      src.connect(g).connect(master)
+      src.start()
+      return
     }
-    const s = c.createBufferSource()
-    s.buffer = buf
-    const bp = c.createBiquadFilter()
-    bp.type = 'bandpass'
-    bp.Q.value = 3
-    bp.frequency.setValueAtTime(700, c.currentTime)
-    bp.frequency.exponentialRampToValueAtTime(2400, c.currentTime + dur)
-    const g = c.createGain()
-    g.gain.value = 0.5
-    s.connect(bp).connect(g).connect(master)
-    s.start()
-    setTimeout(() => tone(260, 'sine', 0.06, 0.01, 0.12, 180), 430)
+    loadSample(c, 'seruput')
+    playData(renderSip, 0.55, 'sip')
   },
   /** sendok menyentuh gelas */
   tink: () => tone(3100 + Math.random() * 400, 'sine', 0.05, 0.002, 0.25),
