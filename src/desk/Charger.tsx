@@ -24,44 +24,71 @@ const PORT = (() => {
   )
 })()
 
-/** Colokan MagSafe 3 yang menempel di sisi kiri MacBook. Taruh di dalam grup laptop. */
+/** Konektor MagSafe 3 (pipih lebar, warna Midnight, lampu di permukaan atas) di sisi kiri MacBook. Taruh di dalam grup laptop. */
 export function MagSafePlug({ anchor }: { anchor: RefObject<THREE.Object3D | null> }) {
   return (
     <group position={PORT.toArray()} rotation={[T, 0, 0]}>
-      <RoundedBox args={[1.5, 0.42, 1.05]} radius={0.18} smoothness={3} position={[-0.75, 0, 0]} castShadow>
-        <meshStandardMaterial color="#2E3445" metalness={0.55} roughness={0.38} />
+      {/* ujung logam magnet yang menempel ke port */}
+      <RoundedBox args={[0.16, 0.42, 1.55]} radius={0.06} smoothness={2} position={[-0.08, 0, 0]}>
+        <meshStandardMaterial color="#C9CCD2" metalness={0.9} roughness={0.25} />
       </RoundedBox>
-      {/* lampu indikator: hijau = sudah penuh */}
-      <mesh position={[-0.42, 0.212, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.07, 14]} />
-        <meshBasicMaterial color="#5BE37A" toneMapped={false} />
+      <RoundedBox args={[1.4, 0.52, 1.72]} radius={0.16} smoothness={3} position={[-0.86, 0, 0]} castShadow>
+        <meshStandardMaterial color="#2B303C" metalness={0.65} roughness={0.32} />
+      </RoundedBox>
+      {/* lampu indikator di atas: oranye = sedang mengisi */}
+      <mesh position={[-0.86, 0.262, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.065, 16]} />
+        <meshBasicMaterial color="#FF9A1F" toneMapped={false} />
       </mesh>
-      {/* pelindung kabel */}
-      <mesh position={[-1.75, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.2, 0.26, 0.6, 14]} />
-        <meshStandardMaterial color={CABLE} roughness={0.7} />
+      <mesh position={[-1.7, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.2, 0.24, 0.35, 14]} />
+        <meshStandardMaterial color={CABLE} roughness={0.75} />
       </mesh>
-      <object3D ref={anchor} position={[-2, 0, 0]} />
+      <object3D ref={anchor} position={[-1.85, 0, 0]} />
     </group>
   )
 }
 
-/** Adaptor daya USB-C putih yang dicolok ke stop kontak. Taruh di grup stop kontak (titik tengahnya). */
+/**
+ * Adaptor daya USB-C 30W putih (colokan EU bulat), seperti punya Ela:
+ * badan kotak pipih, kepala colokan di pojok atas-belakang, pin sejajar badan → badan menonjol keluar
+ * dari dinding dan sedikit menggantung di bawah stop kontak; port USB-C di sisi depan.
+ * Taruh di grup stop kontak (titik tengahnya).
+ */
+const AD = { t: 2.85, s: 6.2, gap: 1.6 } // tebal, sisi, jarak badan dari dinding (leher kepala colokan)
 export function WallAdapter({ anchor }: { anchor: RefObject<THREE.Object3D | null> }) {
+  const z0 = 0.55 + AD.gap // muka belakang badan
+  const cy = -AD.s / 2 + 1.55 // pin di pojok atas → badan turun ke bawah
+  const seam = '#DAD8D2'
   return (
     <group>
-      <RoundedBox args={[5.6, 5.6, 2.7]} radius={0.9} smoothness={4} position={[0, 0, 1.85]} castShadow receiveShadow>
+      {/* leher kepala colokan yang masuk ke stop kontak */}
+      <RoundedBox args={[2.2, 2.3, AD.gap + 0.6]} radius={0.5} smoothness={3} position={[0, 0, 0.55 + (AD.gap + 0.6) / 2 - 0.3]} castShadow>
         <meshPhysicalMaterial {...WHITE} />
       </RoundedBox>
-      {/* colokan USB-C di sisi bawah + pelindung kabel */}
-      <RoundedBox args={[1.15, 1.2, 0.62]} radius={0.2} smoothness={3} position={[0, -3.2, 1.85]} castShadow>
-        <meshPhysicalMaterial {...WHITE} color="#EFEEEA" />
+      {/* badan adaptor */}
+      <RoundedBox args={[AD.t, AD.s, AD.s]} radius={0.85} smoothness={4} position={[0, cy, z0 + AD.s / 2]} castShadow receiveShadow>
+        <meshPhysicalMaterial {...WHITE} />
       </RoundedBox>
-      <mesh position={[0, -4.05, 1.85]} castShadow>
-        <cylinderGeometry args={[0.2, 0.26, 0.6, 14]} />
-        <meshStandardMaterial color={CABLE} roughness={0.7} />
+      {/* garis sambungan kepala colokan (kuadran atas-belakang) di kedua sisi */}
+      {[1, -1].map((side) => (
+        <group key={side} position={[side * (AD.t / 2 + 0.005), 0, 0]}>
+          <mesh position={[0, -1.5, z0 + 1.6]}>
+            <boxGeometry args={[0.012, 0.035, 3.2]} />
+            <meshBasicMaterial color={seam} />
+          </mesh>
+          <mesh position={[0, 0, z0 + 3.2]}>
+            <boxGeometry args={[0.012, 3.0, 0.035]} />
+            <meshBasicMaterial color={seam} />
+          </mesh>
+        </group>
+      ))}
+      {/* colokan USB-C putih di sisi depan + pelindung kabel */}
+      <mesh position={[0, -0.6, z0 + AD.s + 0.85]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <capsuleGeometry args={[0.34, 1.2, 6, 14]} />
+        <meshPhysicalMaterial {...WHITE} color="#F1F0EC" />
       </mesh>
-      <object3D ref={anchor} position={[0, -4.3, 1.85]} />
+      <object3D ref={anchor} position={[0, -0.6, z0 + AD.s + 1.9]} />
     </group>
   )
 }
@@ -92,18 +119,23 @@ export function ChargerCable({ from, to }: { from: RefObject<THREE.Object3D | nu
       a.clone(),
       new THREE.Vector3(a.x - 1.3, a.y - 0.5, a.z + 0.2),
       // menjuntai lembut dari sisi laptop ke meja
-      new THREE.Vector3(a.x - 2.6, a.y * 0.55, a.z + 0.6),
-      new THREE.Vector3(a.x - 3.2, y0 + 0.4, a.z + 0.4),
-      new THREE.Vector3(a.x - 3.0, y0, a.z - 1.6),
-      new THREE.Vector3(a.x - 2.0, y0, (a.z + zBack) / 2),
+      new THREE.Vector3(a.x - 2.8, a.y * 0.6, a.z + 0.9),
+      new THREE.Vector3(a.x - 4.2, a.y * 0.22, a.z + 1.2),
+      // menyentuh meja lalu melengkung bulat ke belakang (huruf U, bukan V)
+      new THREE.Vector3(a.x - 5.4, y0 + 0.05, a.z + 0.2),
+      new THREE.Vector3(a.x - 6.2, y0, a.z - 2.6),
+      new THREE.Vector3(a.x - 5.6, y0, a.z - 6.5),
+      new THREE.Vector3(a.x - 3.6, y0, (a.z + zBack) / 2 - 2),
       new THREE.Vector3(a.x - 0.4 * dir, y0, zBack + 0.5),
       new THREE.Vector3(a.x + 2.5 * dir, y0, zBack),
       new THREE.Vector3(b.x - 2.6 * dir, y0, zBack),
-      // naik ke dinding
-      new THREE.Vector3(b.x - 0.5 * dir, y0 + 0.15, zBack - 0.35),
-      new THREE.Vector3(b.x, 2.5, R + 0.25),
-      new THREE.Vector3(b.x, Math.max(3, b.y - 3.5), R + 0.3),
-      new THREE.Vector3(b.x, b.y - 1.2, (b.z + R) / 2),
+      // naik dari meja, menjuntai ke depan adaptor (port USB-C di sisi depan)
+      new THREE.Vector3(b.x - 0.5 * dir, y0 + 0.1, zBack + 0.3),
+      new THREE.Vector3(b.x, 2.6, zBack + 1.2),
+      new THREE.Vector3(b.x, b.y * 0.5, b.z * 0.55),
+      new THREE.Vector3(b.x, b.y - 5.5, b.z + 0.6),
+      new THREE.Vector3(b.x, b.y - 1.8, b.z + 1.3),
+      new THREE.Vector3(b.x, b.y - 0.25, b.z + 0.6),
       b.clone(),
     ]
     const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal')
