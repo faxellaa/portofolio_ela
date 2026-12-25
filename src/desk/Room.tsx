@@ -279,16 +279,11 @@ export function WallPlates({ night, onToggle, plug }: { night: boolean; onToggle
         </mesh>
         <mesh position={[0, 0, 0.3]} rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[2.35, 2.35, 0.5, 48, 1, true]} />
-          <meshStandardMaterial color="#D8D5CE" roughness={0.6} side={THREE.BackSide} />
+          <meshStandardMaterial color="#E6E4DE" roughness={0.55} side={THREE.BackSide} />
         </mesh>
-        {/* dasar cekungan: lebih gelap di tengah supaya lubang terlihat dalam */}
         <mesh position={[0, 0, 0.06]}>
           <circleGeometry args={[2.36, 48]} />
-          <meshStandardMaterial color="#CFCBC3" roughness={0.6} />
-        </mesh>
-        <mesh position={[0, 0, 0.062]}>
-          <circleGeometry args={[1.7, 40]} />
-          <meshBasicMaterial color="#000" transparent opacity={0.16} depthWrite={false} />
+          <meshStandardMaterial color="#EFEDE8" roughness={0.5} />
         </mesh>
         {[-0.95, 0.95].map((x) => (
           <group key={x} position={[x, 0, 0.07]}>

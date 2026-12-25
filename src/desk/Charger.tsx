@@ -56,7 +56,7 @@ export function MagSafePlug({ anchor }: { anchor: RefObject<THREE.Object3D | nul
  * Kabel USB-C dicolok ke kepala adaptor di sisi depan (menghadap kita), sepertiga dari atas.
  * Taruh di grup stop kontak (titik tengahnya).
  */
-const AD = { t: 2.85, s: 6.2, gap: 1.5 } // tebal, sisi, panjang leher kepala colokan
+const AD = { t: 2.85, s: 6.2, gap: 0.45 } // tebal, sisi, panjang leher kepala colokan
 export function WallAdapter({ anchor }: { anchor: RefObject<THREE.Object3D | null> }) {
   const z0 = 0.55 + AD.gap // muka belakang badan (sisi dinding)
   const top = AD.s / 4 // pin di tengah kuadran atas → badan turun ke bawah
@@ -65,15 +65,10 @@ export function WallAdapter({ anchor }: { anchor: RefObject<THREE.Object3D | nul
   const seam = '#CFCBC3'
   return (
     <group>
-      {/* leher kepala colokan: ramping lonjong, masuk ke cekungan stop kontak dengan celah gelap di sekelilingnya */}
-      <mesh position={[0, 0, (0.08 + z0 + 0.2) / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.82]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.02, 0.82, z0 + 0.2 - 0.08, 40]} />
+      {/* colokan EU: ujungnya lonjong pipih melebar & menutup kedua lubang pin, lalu menyempit ke kepala adaptor */}
+      <mesh position={[0, 0, (0.07 + z0 + 0.2) / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.5]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.15, 1.62, z0 + 0.2 - 0.07, 40]} />
         <meshPhysicalMaterial {...WHITE} />
-      </mesh>
-      {/* bayangan kontak di dasar lubang, tempat leher colokan masuk */}
-      <mesh position={[0, 0, 0.066]} scale={[1, 0.82, 1]}>
-        <ringGeometry args={[0.8, 1.5, 40]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.22} depthWrite={false} />
       </mesh>
       {/* badan adaptor */}
       <RoundedBox args={[AD.t, AD.s, AD.s]} radius={0.85} smoothness={4} position={[0, cy, z0 + AD.s / 2]} castShadow receiveShadow>
