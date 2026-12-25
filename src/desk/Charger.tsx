@@ -50,51 +50,45 @@ export function MagSafePlug({ anchor }: { anchor: RefObject<THREE.Object3D | nul
 }
 
 /**
- * Adaptor daya USB-C 30W putih (colokan EU bulat), seperti punya Ela:
- * badan kotak pipih, kepala colokan di pojok atas-belakang, pin sejajar badan → badan menonjol keluar
- * dari dinding dan sedikit menggantung di bawah stop kontak; port USB-C di sisi depan.
+ * Adaptor daya USB-C 30W putih (colokan EU bulat), dipasang seperti di foto Ela:
+ * badan kotak pipih SEJAJAR dinding, kepala colokan di kuadran kiri-atas badan masuk ke lubang stop kontak,
+ * jadi badan bergeser ke kanan-bawah menutupi sebagian pelat; port USB-C di sisi kanan bagian bawah.
  * Taruh di grup stop kontak (titik tengahnya).
  */
-const AD = { t: 2.85, s: 6.2, gap: 1.6 } // tebal, sisi, jarak badan dari dinding (leher kepala colokan)
+const AD = { s: 6.2, t: 2.85, back: 0.95 } // sisi, tebal, jarak muka belakang badan dari dinding
 export function WallAdapter({ anchor }: { anchor: RefObject<THREE.Object3D | null> }) {
-  const z0 = 0.55 + AD.gap // muka belakang badan
-  const cy = -AD.s / 2 + 1.55 // pin di pojok atas → badan turun ke bawah
-  const seam = '#DAD8D2'
+  const q = AD.s / 4 // pusat kuadran kiri-atas tepat di lubang stop kontak
+  const cx = q
+  const cy = -q
+  const cz = AD.back + AD.t / 2
+  const front = AD.back + AD.t + 0.004
+  const seam = '#D9D6CF'
   return (
     <group>
-      {/* colokan bulat EU: masuk penuh ke cekungan stop kontak (dasar cekungan z≈0.06, mulut z≈0.55) */}
-      <mesh position={[0, 0, (0.08 + z0) / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.84]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.42, 1.22, z0 - 0.08, 40]} />
-        <meshPhysicalMaterial {...WHITE} />
-      </mesh>
-      {/* tepi membulat di pangkal colokan, menyatu ke badan */}
-      <mesh position={[0, 0, z0 - 0.05]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.84]}>
-        <cylinderGeometry args={[1.62, 1.42, 0.22, 40]} />
+      {/* colokan bulat EU yang masuk ke cekungan stop kontak */}
+      <mesh position={[0, 0, (0.08 + AD.back + 0.3) / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.82]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.3, 1.18, AD.back + 0.3 - 0.08, 40]} />
         <meshPhysicalMaterial {...WHITE} />
       </mesh>
       {/* badan adaptor */}
-      <RoundedBox args={[AD.t, AD.s, AD.s]} radius={0.85} smoothness={4} position={[0, cy, z0 + AD.s / 2]} castShadow receiveShadow>
+      <RoundedBox args={[AD.s, AD.s, AD.t]} radius={0.9} smoothness={4} position={[cx, cy, cz]} castShadow receiveShadow>
         <meshPhysicalMaterial {...WHITE} />
       </RoundedBox>
-      {/* garis sambungan kepala colokan (kuadran atas-belakang) di kedua sisi */}
-      {[1, -1].map((side) => (
-        <group key={side} position={[side * (AD.t / 2 + 0.005), 0, 0]}>
-          <mesh position={[0, -1.5, z0 + 1.6]}>
-            <boxGeometry args={[0.012, 0.035, 3.2]} />
-            <meshBasicMaterial color={seam} />
-          </mesh>
-          <mesh position={[0, 0, z0 + 3.2]}>
-            <boxGeometry args={[0.012, 3.0, 0.035]} />
-            <meshBasicMaterial color={seam} />
-          </mesh>
-        </group>
-      ))}
-      {/* colokan USB-C putih di sisi depan + pelindung kabel */}
-      <mesh position={[0, -0.6, z0 + AD.s + 0.85]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <capsuleGeometry args={[0.34, 1.2, 6, 14]} />
+      {/* garis sambungan kepala colokan (huruf L di kuadran kiri-atas, muka depan) */}
+      <mesh position={[cx - AD.s / 2 + AD.s * 0.46, cy + AD.s / 2 - AD.s * 0.25, front]}>
+        <boxGeometry args={[0.035, AD.s * 0.5 - 0.5, 0.01]} />
+        <meshBasicMaterial color={seam} />
+      </mesh>
+      <mesh position={[cx - AD.s / 2 + AD.s * 0.23 + 0.25, cy, front]}>
+        <boxGeometry args={[AD.s * 0.46 - 0.5, 0.035, 0.01]} />
+        <meshBasicMaterial color={seam} />
+      </mesh>
+      {/* colokan USB-C putih keluar dari sisi kanan, bagian bawah */}
+      <mesh position={[cx + AD.s / 2 + 0.75, cy - AD.s * 0.18, cz]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <capsuleGeometry args={[0.33, 1.15, 6, 14]} />
         <meshPhysicalMaterial {...WHITE} color="#F1F0EC" />
       </mesh>
-      <object3D ref={anchor} position={[0, -0.6, z0 + AD.s + 1.9]} />
+      <object3D ref={anchor} position={[cx + AD.s / 2 + 1.75, cy - AD.s * 0.18, cz]} />
     </group>
   )
 }
@@ -135,13 +129,13 @@ export function ChargerCable({ from, to }: { from: RefObject<THREE.Object3D | nu
       new THREE.Vector3(a.x - 0.4 * dir, y0, zBack + 0.5),
       new THREE.Vector3(a.x + 2.5 * dir, y0, zBack),
       new THREE.Vector3(b.x - 2.6 * dir, y0, zBack),
-      // naik dari meja, menjuntai ke depan adaptor (port USB-C di sisi depan)
-      new THREE.Vector3(b.x - 0.5 * dir, y0 + 0.1, zBack + 0.3),
-      new THREE.Vector3(b.x, 2.6, zBack + 1.2),
-      new THREE.Vector3(b.x, b.y * 0.5, b.z * 0.55),
-      new THREE.Vector3(b.x, b.y - 5.5, b.z + 0.6),
-      new THREE.Vector3(b.x, b.y - 1.8, b.z + 1.3),
-      new THREE.Vector3(b.x, b.y - 0.25, b.z + 0.6),
+      // naik dari meja ke sisi kanan adaptor (kabel keluar ke kanan lalu turun)
+      new THREE.Vector3(b.x + 1.2 - 0.5 * dir, y0 + 0.1, zBack + 0.3),
+      new THREE.Vector3(b.x + 1.5, 2.6, zBack + 0.8),
+      new THREE.Vector3(b.x + 1.6, b.y * 0.5, Math.max(zBack + 0.6, b.z - 0.6)),
+      new THREE.Vector3(b.x + 1.5, b.y - 4.2, b.z - 0.2),
+      new THREE.Vector3(b.x + 1.15, b.y - 1.3, b.z),
+      new THREE.Vector3(b.x + 0.55, b.y - 0.1, b.z),
       b.clone(),
     ]
     const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal')
