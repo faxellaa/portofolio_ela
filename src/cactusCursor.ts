@@ -1,4 +1,4 @@
-// Kursor kaktus hati berbunga untuk mouse/trackpad. Benda yang bisa diklik → bunganya membesar & hati lebih terang.
+// Kursor kaktus hati berbunga (terbalik: ujung hati di atas = titik klik). Benda yang bisa diklik → bunganya membesar & lebih terang.
 // Benda 3D mengatur document.body.style.cursor ('pointer' / 'grab'), jadi itu ikut dibaca di sini.
 const HOT = 'a, button, [role="button"], label, select, summary, [data-hot]'
 
