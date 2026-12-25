@@ -374,8 +374,10 @@ kbd { font: 600 11px Manrope, sans-serif; border: 1px solid currentColor; border
   background: #f5f4f0; color: var(--navy); font-family: -apple-system, Manrope, sans-serif;
 }
 .ipd-status { display: flex; justify-content: space-between; align-items: center; height: 30px; padding: 0 26px; font: 600 14px -apple-system, Manrope, sans-serif; color: #111; }
-.ipd-batt { width: 26px; height: 12px; border: 1.5px solid #111; border-radius: 4px; padding: 1px; }
-.ipd-batt i { display: block; width: 70%; height: 100%; background: #111; border-radius: 1.5px; }
+.ipd-sig { display: flex; align-items: center; gap: 6px; color: #111; }
+.ipd-batt { position: relative; display: grid; place-items: center; width: 27px; height: 13px; margin-right: 3px; border-radius: 4.2px; background: linear-gradient(90deg, #111 72%, rgba(17, 17, 17, 0.35) 72%); }
+.ipd-batt::after { content: ''; position: absolute; right: -3px; top: 4.3px; width: 1.6px; height: 4.5px; border-radius: 0 1px 1px 0; background: rgba(17, 17, 17, 0.4); }
+.ipd-batt i { font: 700 10px -apple-system, 'SF Pro Text', Manrope, sans-serif; font-style: normal; color: #fff; letter-spacing: -0.2px; }
 .ipd-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px 26px 40px; }
 .ipd-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
 .ipd-head h2, .ipd-scroll > h2 { margin: 6px 0 4px; font: 800 38px Manrope, sans-serif; }

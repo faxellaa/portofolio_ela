@@ -583,6 +583,33 @@ function useIpadScreen() {
       g.fillStyle = '#111'
       g.font = '600 15px -apple-system, Manrope, sans-serif'
       g.fillText(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace('.', ':'), 26, 26)
+      // Wi-Fi + baterai berangka (sama seperti layar iPad yang hidup)
+      g.save()
+      g.translate(w - 76, 14)
+      g.scale(17 / 16, 13 / 12)
+      g.fill(new Path2D('M8 11.2 5.6 8.7a3.4 3.4 0 0 1 4.8 0Z'))
+      g.fill(new Path2D('M3.4 6.5a6.6 6.6 0 0 1 9.2 0l-1.3 1.3a4.8 4.8 0 0 0-6.6 0Z'))
+      g.fill(new Path2D('M1.1 4.2a9.9 9.9 0 0 1 13.8 0l-1.3 1.3a8.1 8.1 0 0 0-11.2 0Z'))
+      g.restore()
+      const bx = w - 53
+      const by = 14.5
+      g.fillStyle = 'rgba(17,17,17,0.35)'
+      roundRect(g, bx, by, 27, 13, 4.2)
+      g.fill()
+      g.save()
+      roundRect(g, bx, by, 27, 13, 4.2)
+      g.clip()
+      g.fillStyle = '#111'
+      g.fillRect(bx, by, 27 * 0.72, 13)
+      g.restore()
+      g.fillStyle = 'rgba(17,17,17,0.4)'
+      roundRect(g, bx + 28.4, by + 4.3, 1.6, 4.5, 0.8)
+      g.fill()
+      g.fillStyle = '#fff'
+      g.font = '700 10px -apple-system, Manrope, sans-serif'
+      g.textAlign = 'center'
+      g.fillText('72', bx + 13.5, by + 10)
+      g.textAlign = 'left'
       g.fillStyle = NAVY
       g.font = '800 40px Manrope, sans-serif'
       g.fillText('Projects', 26, 86)

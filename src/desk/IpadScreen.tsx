@@ -44,7 +44,15 @@ export function IpadScreen({ onExit }: { onExit: () => void }) {
     <div className="ipd" style={{ width: IPAD_PX.w, height: IPAD_PX.h }}>
       <div className="ipd-status">
         <span>{time}</span>
-        <span className="ipd-batt" aria-hidden="true"><i /></span>
+        {/* Wi-Fi + baterai berangka (gaya iPadOS terbaru, sama seperti di iPhone) */}
+        <span className="ipd-sig" aria-hidden="true">
+          <svg viewBox="0 0 16 12" width="17" height="13">
+            <path d="M8 11.2 5.6 8.7a3.4 3.4 0 0 1 4.8 0Z" fill="currentColor" />
+            <path d="M3.4 6.5a6.6 6.6 0 0 1 9.2 0l-1.3 1.3a4.8 4.8 0 0 0-6.6 0Z" fill="currentColor" />
+            <path d="M1.1 4.2a9.9 9.9 0 0 1 13.8 0l-1.3 1.3a8.1 8.1 0 0 0-11.2 0Z" fill="currentColor" />
+          </svg>
+          <b className="ipd-batt"><i>72</i></b>
+        </span>
       </div>
       {open ? (
         <div className="ipd-scroll" data-scroll>

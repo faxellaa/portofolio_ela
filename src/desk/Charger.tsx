@@ -62,10 +62,16 @@ export function WallAdapter({ anchor }: { anchor: RefObject<THREE.Object3D | nul
   const seam = '#DAD8D2'
   return (
     <group>
-      {/* leher kepala colokan yang masuk ke stop kontak */}
-      <RoundedBox args={[2.2, 2.3, AD.gap + 0.6]} radius={0.5} smoothness={3} position={[0, 0, 0.55 + (AD.gap + 0.6) / 2 - 0.3]} castShadow>
+      {/* colokan bulat EU: masuk penuh ke cekungan stop kontak (dasar cekungan z≈0.06, mulut z≈0.55) */}
+      <mesh position={[0, 0, (0.08 + z0) / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.84]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.42, 1.22, z0 - 0.08, 40]} />
         <meshPhysicalMaterial {...WHITE} />
-      </RoundedBox>
+      </mesh>
+      {/* tepi membulat di pangkal colokan, menyatu ke badan */}
+      <mesh position={[0, 0, z0 - 0.05]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.84]}>
+        <cylinderGeometry args={[1.62, 1.42, 0.22, 40]} />
+        <meshPhysicalMaterial {...WHITE} />
+      </mesh>
       {/* badan adaptor */}
       <RoundedBox args={[AD.t, AD.s, AD.s]} radius={0.85} smoothness={4} position={[0, cy, z0 + AD.s / 2]} castShadow receiveShadow>
         <meshPhysicalMaterial {...WHITE} />
