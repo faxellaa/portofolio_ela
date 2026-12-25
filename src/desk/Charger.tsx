@@ -28,23 +28,23 @@ const PORT = (() => {
 export function MagSafePlug({ anchor }: { anchor: RefObject<THREE.Object3D | null> }) {
   return (
     <group position={PORT.toArray()} rotation={[T, 0, 0]}>
-      {/* ujung logam magnet yang menempel ke port */}
-      <RoundedBox args={[0.16, 0.42, 1.55]} radius={0.06} smoothness={2} position={[-0.08, 0, 0]}>
+      {/* ujung logam magnet masuk ke port (tersembunyi), badan konektor menempel rapat ke sisi MacBook */}
+      <RoundedBox args={[0.3, 0.4, 1.5]} radius={0.06} smoothness={2} position={[0.1, 0, 0]}>
         <meshStandardMaterial color="#C9CCD2" metalness={0.9} roughness={0.25} />
       </RoundedBox>
-      <RoundedBox args={[1.4, 0.52, 1.72]} radius={0.16} smoothness={3} position={[-0.86, 0, 0]} castShadow>
+      <RoundedBox args={[1.4, 0.52, 1.72]} radius={0.16} smoothness={3} position={[-0.68, 0, 0]} castShadow>
         <meshStandardMaterial color="#2B303C" metalness={0.65} roughness={0.32} />
       </RoundedBox>
       {/* lampu indikator di atas: oranye = sedang mengisi */}
-      <mesh position={[-0.86, 0.262, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[-0.68, 0.262, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.065, 16]} />
         <meshBasicMaterial color="#FF9A1F" toneMapped={false} />
       </mesh>
-      <mesh position={[-1.7, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+      <mesh position={[-1.52, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
         <cylinderGeometry args={[0.2, 0.24, 0.35, 14]} />
         <meshStandardMaterial color={CABLE} roughness={0.75} />
       </mesh>
-      <object3D ref={anchor} position={[-1.85, 0, 0]} />
+      <object3D ref={anchor} position={[-1.67, 0, 0]} />
     </group>
   )
 }
@@ -65,10 +65,15 @@ export function WallAdapter({ anchor }: { anchor: RefObject<THREE.Object3D | nul
   const seam = '#CFCBC3'
   return (
     <group>
-      {/* leher kepala colokan: lonjong membulat, masuk penuh ke cekungan stop kontak */}
+      {/* leher kepala colokan: ramping lonjong, masuk ke cekungan stop kontak dengan celah gelap di sekelilingnya */}
       <mesh position={[0, 0, (0.08 + z0 + 0.2) / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.82]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.25, 1.05, z0 + 0.2 - 0.08, 40]} />
+        <cylinderGeometry args={[1.02, 0.82, z0 + 0.2 - 0.08, 40]} />
         <meshPhysicalMaterial {...WHITE} />
+      </mesh>
+      {/* bayangan kontak di dasar lubang, tempat leher colokan masuk */}
+      <mesh position={[0, 0, 0.066]} scale={[1, 0.82, 1]}>
+        <ringGeometry args={[0.8, 1.5, 40]} />
+        <meshBasicMaterial color="#000" transparent opacity={0.22} depthWrite={false} />
       </mesh>
       {/* badan adaptor */}
       <RoundedBox args={[AD.t, AD.s, AD.s]} radius={0.85} smoothness={4} position={[0, cy, z0 + AD.s / 2]} castShadow receiveShadow>
