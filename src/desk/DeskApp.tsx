@@ -558,11 +558,12 @@ function Outro({ show, onTop }: { show: boolean; onTop: () => void }) {
         <button className="desk-totop" tabIndex={show ? 0 : -1} onClick={onTop}>
           Back to the start
         </button>
-        <p className="desk-outro-credit">
-          Pour sound: “Water Glass Pour” by{' '}
-          <a href="https://budgetpixel.com/sfx/water-glass-pour-10ccbe19" target="_blank" rel="noreferrer">BudgetPixel AI</a>, CC BY 4.0
-        </p>
       </div>
+      {/* kredit suara (wajib oleh lisensi CC BY 4.0): kecil di paling bawah layar */}
+      <p className="desk-outro-credit">
+        Pour sound: “Water Glass Pour” by{' '}
+        <a href="https://budgetpixel.com/sfx/water-glass-pour-10ccbe19" target="_blank" rel="noreferrer">BudgetPixel AI</a>, CC BY 4.0
+      </p>
     </section>
   )
 }

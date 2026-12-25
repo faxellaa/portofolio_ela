@@ -1,15 +1,16 @@
-/* kursor duri kaktus (hanya aktif untuk mouse/trackpad, lihat cactusCursor.ts) */
-html.cactus-cur {
-  --cur: url('/cursors/spine.svg') 2 2, url('/cursors/spine.png') 2 2, auto;
-  --cur-hot: url('/cursors/spine-hot.svg') 2 2, url('/cursors/spine-hot.png') 2 2, pointer;
-}
+/* kursor kaktus hati (hanya aktif untuk mouse/trackpad, lihat cactusCursor.ts) */
+/* kaktus hati: versi 2x untuk layar Retina supaya tetap tajam */
 html.cactus-cur:not(.cur-native),
 html.cactus-cur:not(.cur-native) *:not(input):not(textarea):not([contenteditable='true']) {
-  cursor: var(--cur) !important;
+  cursor: url('/cursors/spine.png') 6 4, auto !important;
+  cursor: -webkit-image-set(url('/cursors/spine.png') 1x, url('/cursors/spine@2x.png') 2x) 6 4, auto !important;
+  cursor: image-set(url('/cursors/spine.png') 1x, url('/cursors/spine@2x.png') 2x) 6 4, auto !important;
 }
 html.cactus-cur.cur-hot,
 html.cactus-cur.cur-hot *:not(input):not(textarea):not([contenteditable='true']) {
-  cursor: var(--cur-hot) !important;
+  cursor: url('/cursors/spine-hot.png') 6 4, pointer !important;
+  cursor: -webkit-image-set(url('/cursors/spine-hot.png') 1x, url('/cursors/spine-hot@2x.png') 2x) 6 4, pointer !important;
+  cursor: image-set(url('/cursors/spine-hot.png') 1x, url('/cursors/spine-hot@2x.png') 2x) 6 4, pointer !important;
 }
 /* kolom ketik tetap pakai kursor teks biasa */
 html.cactus-cur input:not([type='button']):not([type='submit']):not([type='checkbox']):not([type='radio']),
