@@ -1,0 +1,21 @@
+/* kursor duri kaktus (hanya aktif untuk mouse/trackpad, lihat cactusCursor.ts) */
+html.cactus-cur {
+  --cur: url('/cursors/spine.svg') 2 2, url('/cursors/spine.png') 2 2, auto;
+  --cur-hot: url('/cursors/spine-hot.svg') 2 2, url('/cursors/spine-hot.png') 2 2, pointer;
+}
+html.cactus-cur:not(.cur-native),
+html.cactus-cur:not(.cur-native) *:not(input):not(textarea):not([contenteditable='true']) {
+  cursor: var(--cur) !important;
+}
+html.cactus-cur.cur-hot,
+html.cactus-cur.cur-hot *:not(input):not(textarea):not([contenteditable='true']) {
+  cursor: var(--cur-hot) !important;
+}
+/* kolom ketik tetap pakai kursor teks biasa */
+html.cactus-cur input:not([type='button']):not([type='submit']):not([type='checkbox']):not([type='radio']),
+html.cactus-cur textarea,
+html.cactus-cur [contenteditable='true'] {
+  cursor: text !important;
+}
+/* saat menulis di buku: kursor disembunyikan, alat tulisnya yang jadi penunjuk */
+html.cactus-cur.cactus-cur.cactus-cur .is-drawing .desk-stage canvas { cursor: none !important; }

@@ -24,6 +24,7 @@ import { Board } from './Board'
 import { Calendar3D } from './Calendar3D'
 import { Room, WallPlates } from './Room'
 import { ChargerCable, MagSafePlug, WallAdapter } from './Charger'
+import { AirDust } from './Dust'
 import { hasEntered, setDeskReady } from './entry'
 import { EDIT, ZERO, layout, movOf, useLayout, type MovKey } from './layout'
 import { EditController, EditGuides, Movable } from './Movable'
@@ -846,6 +847,8 @@ export function Desk3D(p: DeskProps) {
       <NightLights night={night} lite={!!p.lite} lampTarget={lampTarget} sunTarget={sunTarget} blinds={blinds} head={head} />
 
       <Room night={night} />
+      {/* partikel udara lembut */}
+      {!EDIT && <AirDust night={night} reduced={p.reduced} />}
       {EDIT && <EditController />}
       {EDIT && <EditGuides />}
       {/* tanaman pot di lantai kiri & kanan meja */}

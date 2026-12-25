@@ -1,6 +1,10 @@
 import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { usePath } from './router'
+import { installCactusCursor } from './cactusCursor'
+import './cactusCursor.css'
+
+installCactusCursor()
 
 // Versi lama (liquid glass) masih ada di App.tsx.
 // Untuk kembali: ganti isi Root dengan <App /> dan import './index.css' + App dari './App.tsx'.
