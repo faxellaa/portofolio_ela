@@ -4,7 +4,7 @@ import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { OBJ, mid, size } from './scene'
 import { alphaTexture, canvasTexture, cover, img, stops, wrapText } from './textures'
-import { COMPOSE, NOTE_COLORS, NOTE_SIZE, addNote, clampNote, moveNote, useNotes, type Note } from './store'
+import { COMPOSE, NOTE_COLORS, NOTE_SIZE, addNote, clampNote, moveNote, removeNote, useNotes, type Note } from './store'
 import { LiveGuard } from './LiveGuard'
 import { sfx } from './sound'
 
@@ -414,7 +414,7 @@ const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) |
 
 type DragState = { id: string; dx: number; dy: number; sx: number; sy: number; moved: boolean; x: number; y: number }
 
-function NoteMesh({ n, active, reading, drag, onDown, onMove, onUp }: {
+function NoteMesh({ n, active, reading, drag, onDown, onMove, onUp, onRemove }: {
   n: Note
   active: boolean
   reading: boolean
@@ -422,6 +422,7 @@ function NoteMesh({ n, active, reading, drag, onDown, onMove, onUp }: {
   onDown: (e: ThreeEvent<PointerEvent>, n: Note) => void
   onMove: (e: ThreeEvent<PointerEvent>) => void
   onUp: (e: ThreeEvent<PointerEvent>) => void
+  onRemove: (id: string) => void
 }) {
   const ref = useRef<THREE.Group>(null)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -462,6 +463,23 @@ function NoteMesh({ n, active, reading, drag, onDown, onMove, onUp }: {
       >
         <meshStandardMaterial map={tex} emissiveMap={tex} emissive="#ffffff" emissiveIntensity={0.15} roughness={0.85} side={THREE.DoubleSide} />
       </mesh>
+      {/* saat notes dibaca: tombol buang */}
+      {reading && (
+        <Html transform distanceFactor={(NOTE_SIZE / 328) * 400} position={[0, -NOTE_SIZE / 2 - 0.55, 0.05]} zIndexRange={[30, 0]}>
+          <button
+            type="button"
+            className="note-del"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              sfx.paper()
+              onRemove(n.id)
+            }}
+          >
+            remove note ✕
+          </button>
+        </Html>
+      )}
     </group>
   )
 }
@@ -522,7 +540,7 @@ function ComposeNote({ active, covered }: { active: boolean; covered: boolean })
     e?.preventDefault()
     if (!text.trim()) return setErr('write your message first')
     if (!name.trim()) return setErr("what's your name?")
-    addNote(name.trim().slice(0, 30), text.trim().slice(0, 140), NOTE_COLORS[1 + Math.floor(Math.random() * (NOTE_COLORS.length - 1))])
+    addNote(name.trim().slice(0, 30), text.trim().slice(0, 140))
     sfx.paper()
     setText('')
     setName('')
@@ -664,7 +682,10 @@ export function Board({ active, night = false }: { active: boolean; night?: bool
       <Peg at={[12.4, 10.45, FACE + 0.7]} color={CLIP_COLORS[3]} />
       <ComposeNote active={active} covered={!!reading} />
       {sorted.map((n) => (
-        <NoteMesh key={n.id} n={n} active={active} reading={active && reading === n.id} drag={drag} onDown={onDown} onMove={onMove} onUp={onUp} />
+        <NoteMesh key={n.id} n={n} active={active} reading={active && reading === n.id} drag={drag} onDown={onDown} onMove={onMove} onUp={onUp} onRemove={(id) => {
+            setReading(null)
+            removeNote(id)
+          }} />
       ))}
     </group>
   )

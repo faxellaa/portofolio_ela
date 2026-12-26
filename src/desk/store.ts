@@ -2,17 +2,27 @@
 // Sekarang disimpan di localStorage browser supaya langsung jalan.
 // Untuk versi realtime (semua pengunjung lihat notes yang sama), ganti isi
 // fungsi-fungsi di bawah dengan Supabase — bentuk datanya sudah disiapkan.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { OBJ, size } from './scene'
 
 /** Satu lembar notes di papan. x, y = posisi dari tengah papan (cm). */
 export type Note = { id: string; name: string; text: string; at: number; color: string; x: number; y: number; rot: number; order: number }
 export type DeskEvent = { id: string; date: string; title: string; kind: 'deadline' | 'jadwal' }
 
-export const NOTE_COLORS = ['#F4EE7A', '#7EC8E3', '#F9C59A', '#D8EC72', '#F7B2C4']
+// [0] kuning = kertas tempat menulis; notes yang ditempel bergiliran kuning, biru, hijau, ungu, pink
+export const NOTE_COLORS = ['#F4EE7A', '#8FD0EC', '#B9E48A', '#CDB8F2', '#F7B2C4']
 export const NOTE_SIZE = 6.6
 
-const NOTES_KEY = 'ela-desk-notes-v2'
+const NOTES_KEY = 'ela-desk-notes-v3'
+/** Notes hilang sendiri setelah 7 hari. */
+export const NOTE_TTL = 7 * 24 * 60 * 60 * 1000
+const fresh = (n: Note) => Date.now() - n.at < NOTE_TTL
+try {
+  // notes lama (versi sebelumnya) dibersihkan
+  localStorage.removeItem('ela-desk-notes-v2')
+} catch {
+  /* penyimpanan tidak tersedia */
+}
 const EVENTS_KEY = 'ela-desk-events'
 const INK_KEY = 'ela-desk-notebook'
 
@@ -54,7 +64,14 @@ function useStored<T>(key: string, fallback: T) {
   return value
 }
 
-export const useNotes = () => useStored<Note[]>(NOTES_KEY, seedNotes)
+export const useNotes = () => {
+  const all = useStored<Note[]>(NOTES_KEY, seedNotes)
+  return useMemo(() => all.filter(fresh), [all])
+}
+
+export function removeNote(id: string) {
+  write(NOTES_KEY, read<Note[]>(NOTES_KEY, seedNotes).filter((n) => n.id !== id && fresh(n)))
+}
 
 /** Cari tempat kosong di papan: coba beberapa titik acak, ambil yang paling jauh dari notes lain. */
 function freeSpot(notes: Note[]) {
@@ -72,8 +89,17 @@ function freeSpot(notes: Note[]) {
   return best
 }
 
-export function addNote(name: string, text: string, color: string) {
+/** Warna notes berikutnya: bergiliran, dan tidak pernah sama dengan notes terakhir. */
+export function nextNoteColor() {
   const notes = read<Note[]>(NOTES_KEY, seedNotes)
+  const last = notes.length ? notes[notes.length - 1].color : ''
+  let c = NOTE_COLORS[notes.length % NOTE_COLORS.length]
+  if (c === last) c = NOTE_COLORS[(notes.length + 1) % NOTE_COLORS.length]
+  return c
+}
+
+export function addNote(name: string, text: string, color = nextNoteColor()) {
+  const notes = read<Note[]>(NOTES_KEY, seedNotes).filter(fresh)
   const spot = freeSpot(notes)
   const order = Math.max(0, ...notes.map((n) => n.order)) + 1
   const note: Note = { id: crypto.randomUUID(), name, text, at: Date.now(), color, x: spot.x, y: spot.y, rot: (Math.random() - 0.5) * 0.22, order }
