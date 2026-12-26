@@ -9,8 +9,8 @@ import { OBJ, size } from './scene'
 export type Note = { id: string; name: string; text: string; at: number; color: string; x: number; y: number; rot: number; order: number }
 export type DeskEvent = { id: string; date: string; title: string; kind: 'deadline' | 'jadwal' }
 
-// [0] kuning = kertas tempat menulis; notes yang ditempel bergiliran kuning, biru, hijau, ungu, pink
-export const NOTE_COLORS = ['#F4EE7A', '#8FD0EC', '#B9E48A', '#CDB8F2', '#F7B2C4']
+// [0] kuning = kertas tempat menulis; notes yang ditempel diacak dari semua warna ini
+export const NOTE_COLORS = ['#F4EE7A', '#8FD0EC', '#B9E48A', '#CDB8F2', '#F7B2C4', '#F9C59A', '#9FE2CF']
 export const NOTE_SIZE = 6.6
 
 const NOTES_KEY = 'ela-desk-notes-v3'
@@ -89,13 +89,11 @@ function freeSpot(notes: Note[]) {
   return best
 }
 
-/** Warna notes berikutnya: bergiliran, dan tidak pernah sama dengan notes terakhir. */
+/** Warna notes berikutnya: acak, tapi tidak sama dengan 2 notes terakhir supaya papannya warna-warni. */
 export function nextNoteColor() {
-  const notes = read<Note[]>(NOTES_KEY, seedNotes)
-  const last = notes.length ? notes[notes.length - 1].color : ''
-  let c = NOTE_COLORS[notes.length % NOTE_COLORS.length]
-  if (c === last) c = NOTE_COLORS[(notes.length + 1) % NOTE_COLORS.length]
-  return c
+  const recent = read<Note[]>(NOTES_KEY, seedNotes).slice(-2).map((n) => n.color)
+  const pool = NOTE_COLORS.filter((c) => !recent.includes(c))
+  return pool[Math.floor(Math.random() * pool.length)]
 }
 
 export function addNote(name: string, text: string, color = nextNoteColor()) {
